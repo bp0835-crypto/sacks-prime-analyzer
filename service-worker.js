@@ -1,5 +1,5 @@
 
-const CACHE="sacks-v5-1-1";
+const CACHE="sacks-v5-2-1";
 const ASSETS=["./","./index.html","./styles.css","./app.js","./worker.js","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS))));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k))))));

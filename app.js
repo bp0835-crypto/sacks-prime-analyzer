@@ -18,7 +18,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-database.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyCuVyNbd1O5a-SW_kb7NGNFbf4sYxVrmXI",
+  apiKey: "AIzaSyCuVyNbd105a-SW_kb7NGNFbf4sYxVrmXI",
   authDomain: "sacks-prime-analyzer.firebaseapp.com",
   databaseURL: "https://sacks-prime-analyzer-default-rtdb.asia-southeast1.firebasedatabase.app/",
   projectId: "sacks-prime-analyzer",
@@ -45,6 +45,7 @@ const state={
  roomUnsub:null,
  membersUnsub:null,
  activitiesUnsub:null,
+ chatUnsub:null,
  syncingRemote:false
 };
 
@@ -265,6 +266,7 @@ function detachRoomListeners(){
   if(state.roomUnsub){state.roomUnsub();state.roomUnsub=null}
   if(state.membersUnsub){state.membersUnsub();state.membersUnsub=null}
   if(state.activitiesUnsub){state.activitiesUnsub();state.activitiesUnsub=null}
+  if(state.chatUnsub){state.chatUnsub();state.chatUnsub=null}
 }
 async function joinRoom(roomCode, create=false){
   const user=await ensureAuth();
@@ -282,7 +284,7 @@ async function joinRoom(roomCode, create=false){
       meta:{
         createdBy:user.uid,
         createdAt:serverTimestamp(),
-        version:"5.1"
+        version:"5.2"
       },
       formulas:collabFormulaPayload()
     });
@@ -336,6 +338,26 @@ async function joinRoom(roomCode, create=false){
     });
   });
 
+  state.chatUnsub=onValue(ref(db,`rooms/${code}/chat`),snap=>{
+    const rows=[];
+    snap.forEach(c=>rows.push({id:c.key,...c.val()}));
+    rows.sort((a,b)=>(a.at||0)-(b.at||0));
+    const recent=rows.slice(-200);
+    const box=$("#chatList");box.innerHTML="";
+    recent.forEach(m=>{
+      const d=document.createElement("div");
+      const mine=auth.currentUser && m.uid===auth.currentUser.uid;
+      d.className="chat-msg"+(mine?" mine":"");
+      const meta=document.createElement("div");meta.className="meta";
+      const when=m.at ? new Date(m.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "…";
+      meta.textContent=`${m.name||"研究者"} · ${when}`;
+      const body=document.createElement("div");
+      body.textContent=m.message||"";
+      d.appendChild(meta);d.appendChild(body);box.appendChild(d);
+    });
+    box.scrollTop=box.scrollHeight;
+  });
+
   $("#roomStatus").innerHTML=`Firebase：已連線\n房間：<span class="room-code">${code}</span>\nUID：${user.uid.slice(0,10)}…`;
   await logActivity(create?"建立房間":"加入房間");
 }
@@ -350,14 +372,44 @@ async function leaveRoom(log=true){
   $("#roomStatus").textContent="Firebase：已登入，尚未加入房間";
   $("#memberList").innerHTML="";
   $("#activityList").innerHTML="";
+  $("#chatList").innerHTML="";
 }
 function escapeHtml(s){
   return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 
+
+async function sendChat(){
+  if(!state.roomId) return alert("請先加入協作房間");
+  const user=await ensureAuth();
+  const input=$("#chatInput");
+  const message=(input.value||"").trim();
+  if(!message) return;
+  if(message.length>300) return alert("訊息最多 300 字");
+
+  const msgRef=push(ref(db,`rooms/${state.roomId}/chat`));
+  await set(msgRef,{
+    uid:user.uid,
+    name:displayName(),
+    message,
+    at:serverTimestamp()
+  });
+  input.value="";
+
+  // 限制聊天室最多約 200 則，超過時刪除最舊訊息。
+  const snap=await get(ref(db,`rooms/${state.roomId}/chat`));
+  const rows=[];
+  snap.forEach(c=>rows.push({id:c.key,at:c.val()?.at||0}));
+  if(rows.length>220){
+    rows.sort((a,b)=>a.at-b.at);
+    const excess=rows.slice(0,rows.length-200);
+    await Promise.all(excess.map(x=>remove(ref(db,`rooms/${state.roomId}/chat/${x.id}`))));
+  }
+}
+
 function downloadBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
 function exportProject(){
- const data={format:"SacksPrimeAnalyzerProject",version:"5.1",maximum:state.maxN,showAll:$("#showAll").checked,showPrimes:$("#showPrimes").checked,single:{a:+$("#singleA").value,b:+$("#singleB").value},analyze:{aMin:+$("#aMin").value,aMax:+$("#aMax").value,bMin:+$("#bMin").value,bMax:+$("#bMax").value,minHits:+$("#minHits").value,topCount:+$("#topCount").value},formulas:state.formulas.map(f=>({a:f.a,b:f.b,enabled:f.enabled}))};
+ const data={format:"SacksPrimeAnalyzerProject",version:"5.2",maximum:state.maxN,showAll:$("#showAll").checked,showPrimes:$("#showPrimes").checked,single:{a:+$("#singleA").value,b:+$("#singleB").value},analyze:{aMin:+$("#aMin").value,aMax:+$("#aMax").value,bMin:+$("#bMin").value,bMax:+$("#bMax").value,minHits:+$("#minHits").value,topCount:+$("#topCount").value},formulas:state.formulas.map(f=>({a:f.a,b:f.b,enabled:f.enabled}))};
  downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),"Sacks_Project.spa");
 }
 async function importProject(file){
@@ -391,6 +443,14 @@ $("#compareBtn").onclick=compareSelected;
 $("#analyzeBtn").onclick=analyze;
 $("#cancelAnalyzeBtn").onclick=()=>{if(state.worker){state.worker.terminate();state.worker=null;$("#analyzeBtn").disabled=false;$("#cancelAnalyzeBtn").disabled=true}};
 $("#addSelectedRankBtn").onclick=addSelectedRanks;
+$("#chatSendBtn").onclick=()=>sendChat();
+$("#chatInput").addEventListener("keydown",e=>{
+  if(e.key==="Enter" && !e.shiftKey){
+    e.preventDefault();
+    sendChat();
+  }
+});
+
 $("#createRoomBtn").onclick=async()=>{
   const code=randomRoomCode();
   await joinRoom(code,true);

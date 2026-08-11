@@ -38,3 +38,12 @@ input[type=text]{width:100%;background:#0f172a;color:white;border:1px solid var(
 .member:last-child,.activity:last-child{border-bottom:0}
 .member .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;margin-right:7px}
 .room-code{font-size:24px;font-weight:700;letter-spacing:4px;color:#38bdf8}
+
+.chat-list{border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:300px;margin:8px 0;background:#0f172a}
+.chat-msg{padding:8px 9px;border-bottom:1px solid #263449;font-size:12px;line-height:1.45}
+.chat-msg:last-child{border-bottom:0}
+.chat-msg .meta{color:#94a3b8;font-size:11px;margin-bottom:3px}
+.chat-msg.mine{background:#12304a}
+.chat-compose{display:grid;grid-template-columns:1fr 90px;gap:6px}
+.chat-compose input{margin:4px 0}
+.hint{font-size:11px;color:#94a3b8;margin-top:4px}
