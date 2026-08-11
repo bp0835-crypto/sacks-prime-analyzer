@@ -1,3 +1,36 @@
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js";
+import {
+  getAuth,
+  signInAnonymously,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js";
+import {
+  getDatabase,
+  ref,
+  set,
+  update,
+  push,
+  onValue,
+  onDisconnect,
+  remove,
+  serverTimestamp,
+  get
+} from "https://www.gstatic.com/firebasejs/12.11.0/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCuVyNbd105a-SW_kb7NGNFbf4sYxVrmXI",
+  authDomain: "sacks-prime-analyzer.firebaseapp.com",
+  databaseURL: "https://sacks-prime-analyzer-default-rtdb.asia-southeast1.firebasedatabase.app/",
+  projectId: "sacks-prime-analyzer",
+  storageBucket: "sacks-prime-analyzer.firebasestorage.app",
+  messagingSenderId: "177114075419",
+  appId: "1:177114075419:web:b2f2b598561adb16ee83be"
+};
+
+const firebaseApp = initializeApp(firebaseConfig);
+const auth = getAuth(firebaseApp);
+const db = getDatabase(firebaseApp);
+
 
 "use strict";
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -6,7 +39,13 @@ const canvas=$("#canvas"), ctx=canvas.getContext("2d",{alpha:false}), stage=docu
 const state={
  maxN:100000,prime:null,x:null,y:null,scale:1,panX:0,panY:0,dpr:1,dirty:true,
  selectedN:null,formulas:[{a:3,b:1,enabled:true,selected:false},{a:17,b:17,enabled:true,selected:false}],
- comparisonSets:[], ranked:[],rankSelected:new Set(),worker:null,lastFrame:performance.now(),fps:0
+ comparisonSets:[], ranked:[],rankSelected:new Set(),worker:null,lastFrame:performance.now(),fps:0,
+ firebaseUser:null,
+ roomId:null,
+ roomUnsub:null,
+ membersUnsub:null,
+ activitiesUnsub:null,
+ syncingRemote:false
 };
 
 const palette=["#f97316","#22c55e","#3b82f6","#a855f7","#eab308","#ec4899","#14b8a6","#8b5cf6","#84cc16","#06b6d4"];
@@ -128,7 +167,7 @@ function refreshFormulaList(){
   row.onclick=e=>{if(e.target.classList.contains("fenable"))return;f.selected=!f.selected;refreshFormulaList()};
   box.appendChild(row);
  });
- $$(".fenable").forEach(x=>x.onchange=e=>state.formulas[+e.target.dataset.i].enabled=e.target.checked);
+ $$(".fenable").forEach(x=>x.onchange=e=>{state.formulas[+e.target.dataset.i].enabled=e.target.checked;syncLocalFormulasToRoom("切換公式顯示")});
 }
 
 function compareSelected(){
@@ -179,12 +218,146 @@ function addSelectedRanks(){
  for(const i of state.rankSelected){
   const r=state.ranked[i];if(!state.formulas.some(f=>f.a===r.a&&f.b===r.b))state.formulas.push({a:r.a,b:r.b,enabled:true,selected:false});
  }
- refreshFormulaList();switchTab("compare");compareSelected();
+ refreshFormulaList();switchTab("compare");compareSelected();syncLocalFormulasToRoom("加入分析曲線");
+}
+
+
+function randomRoomCode(){
+  const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let out="";
+  for(let i=0;i<6;i++) out+=chars[Math.floor(Math.random()*chars.length)];
+  return out;
+}
+function cleanRoomCode(v){
+  return String(v||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
+}
+function displayName(){
+  return ($("#displayName").value||"研究者").trim().slice(0,24) || "研究者";
+}
+async function ensureAuth(){
+  if(auth.currentUser) return auth.currentUser;
+  await signInAnonymously(auth);
+  return new Promise(resolve=>{
+    const stop=onAuthStateChanged(auth,u=>{
+      if(u){stop();resolve(u)}
+    });
+  });
+}
+function collabFormulaPayload(){
+  return state.formulas.map(f=>({a:f.a,b:f.b,enabled:!!f.enabled}));
+}
+async function logActivity(text){
+  if(!state.roomId || !auth.currentUser) return;
+  const p=push(ref(db,`rooms/${state.roomId}/activity`));
+  await set(p,{
+    text,
+    uid:auth.currentUser.uid,
+    name:displayName(),
+    at:serverTimestamp()
+  });
+}
+async function syncLocalFormulasToRoom(reason="更新公式"){
+  if(!state.roomId || state.syncingRemote) return;
+  await set(ref(db,`rooms/${state.roomId}/formulas`),collabFormulaPayload());
+  await logActivity(reason);
+}
+function detachRoomListeners(){
+  if(state.roomUnsub){state.roomUnsub();state.roomUnsub=null}
+  if(state.membersUnsub){state.membersUnsub();state.membersUnsub=null}
+  if(state.activitiesUnsub){state.activitiesUnsub();state.activitiesUnsub=null}
+}
+async function joinRoom(roomCode, create=false){
+  const user=await ensureAuth();
+  const code=cleanRoomCode(roomCode);
+  if(code.length!==6) return alert("房間碼必須是 6 位");
+
+  const roomRef=ref(db,`rooms/${code}`);
+  const snap=await get(roomRef);
+
+  if(!create && !snap.exists()) return alert("找不到這個房間");
+  if(create && snap.exists()) return alert("房間碼碰巧重複，請再建立一次");
+
+  if(create){
+    await set(roomRef,{
+      meta:{
+        createdBy:user.uid,
+        createdAt:serverTimestamp(),
+        version:"5.1"
+      },
+      formulas:collabFormulaPayload()
+    });
+  }
+
+  if(state.roomId) await leaveRoom(false);
+  state.roomId=code;
+  $("#roomCodeInput").value=code;
+  $("#leaveRoomBtn").disabled=false;
+
+  const memberRef=ref(db,`rooms/${code}/members/${user.uid}`);
+  await set(memberRef,{
+    name:displayName(),
+    joinedAt:serverTimestamp(),
+    online:true
+  });
+  onDisconnect(memberRef).remove();
+
+  state.roomUnsub=onValue(ref(db,`rooms/${code}/formulas`),snap=>{
+    const v=snap.val();
+    if(!v) return;
+    const arr=Array.isArray(v)?v:Object.keys(v).sort((a,b)=>+a-+b).map(k=>v[k]);
+    state.syncingRemote=true;
+    state.formulas=arr.filter(Boolean).map(f=>({
+      a:+f.a||0,b:+f.b||0,enabled:f.enabled!==false,selected:false
+    }));
+    refreshFormulaList();
+    compareSelected();
+    state.syncingRemote=false;
+  });
+
+  state.membersUnsub=onValue(ref(db,`rooms/${code}/members`),snap=>{
+    const members=snap.val()||{};
+    const box=$("#memberList");box.innerHTML="";
+    Object.entries(members).forEach(([uid,m])=>{
+      const d=document.createElement("div");d.className="member";
+      d.innerHTML=`<span class="dot"></span>${escapeHtml(m.name||"研究者")}${uid===user.uid?"（你）":""}`;
+      box.appendChild(d);
+    });
+  });
+
+  state.activitiesUnsub=onValue(ref(db,`rooms/${code}/activity`),snap=>{
+    const rows=[];
+    snap.forEach(c=>rows.push(c.val()));
+    rows.sort((a,b)=>(b.at||0)-(a.at||0));
+    const box=$("#activityList");box.innerHTML="";
+    rows.slice(0,40).forEach(a=>{
+      const d=document.createElement("div");d.className="activity";
+      d.textContent=`${a.name||"研究者"}：${a.text||""}`;
+      box.appendChild(d);
+    });
+  });
+
+  $("#roomStatus").innerHTML=`Firebase：已連線\n房間：<span class="room-code">${code}</span>\nUID：${user.uid.slice(0,10)}…`;
+  await logActivity(create?"建立房間":"加入房間");
+}
+async function leaveRoom(log=true){
+  if(!state.roomId || !auth.currentUser) return;
+  const code=state.roomId;
+  if(log) await logActivity("離開房間");
+  try{await remove(ref(db,`rooms/${code}/members/${auth.currentUser.uid}`))}catch(_){}
+  detachRoomListeners();
+  state.roomId=null;
+  $("#leaveRoomBtn").disabled=true;
+  $("#roomStatus").textContent="Firebase：已登入，尚未加入房間";
+  $("#memberList").innerHTML="";
+  $("#activityList").innerHTML="";
+}
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 
 function downloadBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
 function exportProject(){
- const data={format:"SacksPrimeAnalyzerProject",version:"5.0",maximum:state.maxN,showAll:$("#showAll").checked,showPrimes:$("#showPrimes").checked,single:{a:+$("#singleA").value,b:+$("#singleB").value},analyze:{aMin:+$("#aMin").value,aMax:+$("#aMax").value,bMin:+$("#bMin").value,bMax:+$("#bMax").value,minHits:+$("#minHits").value,topCount:+$("#topCount").value},formulas:state.formulas.map(f=>({a:f.a,b:f.b,enabled:f.enabled}))};
+ const data={format:"SacksPrimeAnalyzerProject",version:"5.1",maximum:state.maxN,showAll:$("#showAll").checked,showPrimes:$("#showPrimes").checked,single:{a:+$("#singleA").value,b:+$("#singleB").value},analyze:{aMin:+$("#aMin").value,aMax:+$("#aMax").value,bMin:+$("#bMin").value,bMax:+$("#bMax").value,minHits:+$("#minHits").value,topCount:+$("#topCount").value},formulas:state.formulas.map(f=>({a:f.a,b:f.b,enabled:f.enabled}))};
  downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),"Sacks_Project.spa");
 }
 async function importProject(file){
@@ -210,14 +383,24 @@ $$(".tab").forEach(t=>t.onclick=()=>switchTab(t.dataset.tab));
 $("#drawBtn").onclick=generate;$("#fitBtn").onclick=fit;$("#locateBtn").onclick=()=>locate(+$("#locateN").value);
 $("#showAll").onchange=$("#showPrimes").onchange=$("#showSingle").onchange=()=>state.dirty=true;
 $("#singleA").onchange=$("#singleB").onchange=()=>{updateSingleInfo();state.dirty=true};
-$("#addFormulaBtn").onclick=()=>{const a=+$("#compareA").value||0,b=+$("#compareB").value||0;if(!state.formulas.some(f=>f.a===a&&f.b===b))state.formulas.push({a,b,enabled:true,selected:false});refreshFormulaList()};
-$("#selectAllBtn").onclick=()=>{state.formulas.forEach(f=>f.enabled=true);refreshFormulaList()};
-$("#selectNoneBtn").onclick=()=>{state.formulas.forEach(f=>f.enabled=false);refreshFormulaList()};
-$("#removeFormulaBtn").onclick=()=>{state.formulas=state.formulas.filter(f=>!f.selected);refreshFormulaList();compareSelected()};
+$("#addFormulaBtn").onclick=()=>{const a=+$("#compareA").value||0,b=+$("#compareB").value||0;if(!state.formulas.some(f=>f.a===a&&f.b===b))state.formulas.push({a,b,enabled:true,selected:false});refreshFormulaList();syncLocalFormulasToRoom("新增公式")};
+$("#selectAllBtn").onclick=()=>{state.formulas.forEach(f=>f.enabled=true);refreshFormulaList();syncLocalFormulasToRoom("全選公式")};
+$("#selectNoneBtn").onclick=()=>{state.formulas.forEach(f=>f.enabled=false);refreshFormulaList();syncLocalFormulasToRoom("取消全選公式")};
+$("#removeFormulaBtn").onclick=()=>{state.formulas=state.formulas.filter(f=>!f.selected);refreshFormulaList();compareSelected();syncLocalFormulasToRoom("刪除公式")};
 $("#compareBtn").onclick=compareSelected;
 $("#analyzeBtn").onclick=analyze;
 $("#cancelAnalyzeBtn").onclick=()=>{if(state.worker){state.worker.terminate();state.worker=null;$("#analyzeBtn").disabled=false;$("#cancelAnalyzeBtn").disabled=true}};
 $("#addSelectedRankBtn").onclick=addSelectedRanks;
+$("#createRoomBtn").onclick=async()=>{
+  const code=randomRoomCode();
+  await joinRoom(code,true);
+};
+$("#joinRoomBtn").onclick=async()=>{
+  await joinRoom($("#roomCodeInput").value,false);
+};
+$("#leaveRoomBtn").onclick=()=>leaveRoom(true);
+$("#roomCodeInput").oninput=e=>e.target.value=cleanRoomCode(e.target.value);
+
 $("#exportProjectBtn").onclick=exportProject;
 $("#importProjectInput").onchange=e=>e.target.files[0]&&importProject(e.target.files[0]);
 $("#exportCsvBtn").onclick=exportCsv;$("#exportPngBtn").onclick=exportPng;
@@ -233,5 +416,15 @@ let deferredPrompt=null;
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;$("#installBtn").hidden=false});
 $("#installBtn").onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$("#installBtn").hidden=true}};
 if("serviceWorker" in navigator && location.protocol!=="file:")navigator.serviceWorker.register("service-worker.js").catch(()=>{});
+
+onAuthStateChanged(auth,user=>{
+  state.firebaseUser=user;
+  if(user){
+    $("#roomStatus").textContent="Firebase：匿名登入成功，尚未加入房間";
+  }
+});
+signInAnonymously(auth).catch(err=>{
+  $("#roomStatus").textContent="Firebase 登入失敗："+err.message;
+});
 
 generate();refreshFormulaList();requestAnimationFrame(render);

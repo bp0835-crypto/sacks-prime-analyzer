@@ -31,3 +31,10 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
  aside{width:100%;border-right:0;border-bottom:1px solid var(--line)}
  .stage{height:70vh;min-height:460px}
 }
+
+input[type=text]{width:100%;background:#0f172a;color:white;border:1px solid var(--line);border-radius:7px;padding:8px}
+.member-list,.activity-list{border:1px solid var(--line);border-radius:8px;overflow:auto;max-height:240px;margin:8px 0}
+.member,.activity{padding:8px;border-bottom:1px solid #263449;font-size:12px}
+.member:last-child,.activity:last-child{border-bottom:0}
+.member .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;margin-right:7px}
+.room-code{font-size:24px;font-weight:700;letter-spacing:4px;color:#38bdf8}
