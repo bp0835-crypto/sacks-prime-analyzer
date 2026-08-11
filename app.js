@@ -1,10 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-app.js";
 import {
-  getAuth,
-  signInAnonymously,
-  onAuthStateChanged
-} from "https://www.gstatic.com/firebasejs/12.11.0/firebase-auth.js";
-import {
   getDatabase,
   ref,
   set,
@@ -28,8 +23,13 @@ const firebaseConfig = {
 };
 
 const firebaseApp = initializeApp(firebaseConfig);
-const auth = getAuth(firebaseApp);
 const db = getDatabase(firebaseApp);
+const CLIENT_ID_KEY="sacks-private-client-id";
+let privateClientId=localStorage.getItem(CLIENT_ID_KEY);
+if(!privateClientId){
+  privateClientId=(crypto.randomUUID?crypto.randomUUID():("client-"+Date.now()+"-"+Math.random().toString(36).slice(2)));
+  localStorage.setItem(CLIENT_ID_KEY,privateClientId);
+}
 
 
 "use strict";
@@ -236,23 +236,17 @@ function displayName(){
   return ($("#displayName").value||"研究者").trim().slice(0,24) || "研究者";
 }
 async function ensureAuth(){
-  if(auth.currentUser) return auth.currentUser;
-  await signInAnonymously(auth);
-  return new Promise(resolve=>{
-    const stop=onAuthStateChanged(auth,u=>{
-      if(u){stop();resolve(u)}
-    });
-  });
+  return {uid:privateClientId};
 }
 function collabFormulaPayload(){
   return state.formulas.map(f=>({a:f.a,b:f.b,enabled:!!f.enabled}));
 }
 async function logActivity(text){
-  if(!state.roomId || !auth.currentUser) return;
+  if(!state.roomId) return;
   const p=push(ref(db,`rooms/${state.roomId}/activity`));
   await set(p,{
     text,
-    uid:auth.currentUser.uid,
+    uid:privateClientId,
     name:displayName(),
     at:serverTimestamp()
   });
@@ -284,7 +278,7 @@ async function joinRoom(roomCode, create=false){
       meta:{
         createdBy:user.uid,
         createdAt:serverTimestamp(),
-        version:"5.2"
+        version:"5.3"
       },
       formulas:collabFormulaPayload()
     });
@@ -346,7 +340,7 @@ async function joinRoom(roomCode, create=false){
     const box=$("#chatList");box.innerHTML="";
     recent.forEach(m=>{
       const d=document.createElement("div");
-      const mine=auth.currentUser && m.uid===auth.currentUser.uid;
+      const mine=auth.currentUser && m.uid===privateClientId;
       d.className="chat-msg"+(mine?" mine":"");
       const meta=document.createElement("div");meta.className="meta";
       const when=m.at ? new Date(m.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}) : "…";
@@ -358,18 +352,18 @@ async function joinRoom(roomCode, create=false){
     box.scrollTop=box.scrollHeight;
   });
 
-  $("#roomStatus").innerHTML=`Firebase：已連線\n房間：<span class="room-code">${code}</span>\nUID：${user.uid.slice(0,10)}…`;
+  $("#roomStatus").innerHTML=`私人模式：已連線\n房間：<span class="room-code">${code}</span>\nUID：${user.uid.slice(0,10)}…`;
   await logActivity(create?"建立房間":"加入房間");
 }
 async function leaveRoom(log=true){
-  if(!state.roomId || !auth.currentUser) return;
+  if(!state.roomId) return;
   const code=state.roomId;
   if(log) await logActivity("離開房間");
-  try{await remove(ref(db,`rooms/${code}/members/${auth.currentUser.uid}`))}catch(_){}
+  try{await remove(ref(db,`rooms/${code}/members/${privateClientId}`))}catch(_){}
   detachRoomListeners();
   state.roomId=null;
   $("#leaveRoomBtn").disabled=true;
-  $("#roomStatus").textContent="Firebase：已登入，尚未加入房間";
+  $("#roomStatus").textContent="私人模式：已就緒，尚未加入房間";
   $("#memberList").innerHTML="";
   $("#activityList").innerHTML="";
   $("#chatList").innerHTML="";
@@ -409,7 +403,7 @@ async function sendChat(){
 
 function downloadBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500)}
 function exportProject(){
- const data={format:"SacksPrimeAnalyzerProject",version:"5.2",maximum:state.maxN,showAll:$("#showAll").checked,showPrimes:$("#showPrimes").checked,single:{a:+$("#singleA").value,b:+$("#singleB").value},analyze:{aMin:+$("#aMin").value,aMax:+$("#aMax").value,bMin:+$("#bMin").value,bMax:+$("#bMax").value,minHits:+$("#minHits").value,topCount:+$("#topCount").value},formulas:state.formulas.map(f=>({a:f.a,b:f.b,enabled:f.enabled}))};
+ const data={format:"SacksPrimeAnalyzerProject",version:"5.3",maximum:state.maxN,showAll:$("#showAll").checked,showPrimes:$("#showPrimes").checked,single:{a:+$("#singleA").value,b:+$("#singleB").value},analyze:{aMin:+$("#aMin").value,aMax:+$("#aMax").value,bMin:+$("#bMin").value,bMax:+$("#bMax").value,minHits:+$("#minHits").value,topCount:+$("#topCount").value},formulas:state.formulas.map(f=>({a:f.a,b:f.b,enabled:f.enabled}))};
  downloadBlob(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),"Sacks_Project.spa");
 }
 async function importProject(file){
@@ -477,14 +471,6 @@ window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPro
 $("#installBtn").onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$("#installBtn").hidden=true}};
 if("serviceWorker" in navigator && location.protocol!=="file:")navigator.serviceWorker.register("service-worker.js").catch(()=>{});
 
-onAuthStateChanged(auth,user=>{
-  state.firebaseUser=user;
-  if(user){
-    $("#roomStatus").textContent="Firebase：匿名登入成功，尚未加入房間";
-  }
-});
-signInAnonymously(auth).catch(err=>{
-  $("#roomStatus").textContent="Firebase 登入失敗："+err.message;
-});
-
+state.firebaseUser={uid:privateClientId};
+$("#roomStatus").textContent="私人模式：已就緒，尚未加入房間";
 generate();refreshFormulaList();requestAnimationFrame(render);

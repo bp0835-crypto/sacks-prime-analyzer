@@ -1,11 +1,11 @@
 {
-  "name": "Sacks Prime Analyzer v5.2 Chat Collaborative",
-  "short_name": "Sacks v5.2",
+  "name": "Sacks Prime Analyzer v5.3 Private Collaborative",
+  "short_name": "Sacks v5.3",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#0b1020",
   "theme_color": "#111827",
-  "description": "Sacks 螺旋質數曲線分析、Firebase 即時協作與聊天室。",
+  "description": "免登入的私人 Sacks 螺旋質數分析、即時協作與聊天室。",
   "icons": [
     {
       "src": "icon.svg",
