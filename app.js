@@ -18,7 +18,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/12.11.0/firebase-database.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyCuVyNbd105a-SW_kb7NGNFbf4sYxVrmXI",
+  apiKey: "AIzaSyCuVyNbd1O5a-SW_kb7NGNFbf4sYxVrmXI",
   authDomain: "sacks-prime-analyzer.firebaseapp.com",
   databaseURL: "https://sacks-prime-analyzer-default-rtdb.asia-southeast1.firebasedatabase.app/",
   projectId: "sacks-prime-analyzer",
