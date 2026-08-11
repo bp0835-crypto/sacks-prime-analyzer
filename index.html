@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>Sacks Prime Analyzer v5.0</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header>
+  <div>
+    <h1>Sacks Prime Analyzer <span>v5.0</span></h1>
+    <small>Web / Android / Windows · PWA</small>
+  </div>
+  <button id="installBtn" hidden>安裝 App</button>
+</header>
+
+<main>
+<aside>
+<nav>
+  <button class="tab active" data-tab="plot">繪圖</button>
+  <button class="tab" data-tab="analyze">曲線分析</button>
+  <button class="tab" data-tab="compare">多公式比較</button>
+  <button class="tab" data-tab="project">專案</button>
+</nav>
+
+<section id="plot" class="page active">
+  <label>最大整數<input id="maxN" type="number" value="100000" min="100" max="1000000"></label>
+  <div class="grid2">
+    <label>a<input id="singleA" type="number" value="3"></label>
+    <label>b<input id="singleB" type="number" value="1"></label>
+  </div>
+  <label><input id="showAll" type="checkbox"> 顯示全部整數</label>
+  <label><input id="showPrimes" type="checkbox" checked> 顯示全部質數</label>
+  <label><input id="showSingle" type="checkbox" checked> 顯示指定公式</label>
+  <button id="drawBtn" class="primary">重新繪圖</button>
+  <button id="fitBtn">完整範圍</button>
+  <div class="grid2">
+    <input id="locateN" type="number" value="991" min="1">
+    <button id="locateBtn">定位</button>
+  </div>
+  <pre id="singleInfo"></pre>
+</section>
+
+<section id="analyze" class="page">
+  <div class="grid2">
+    <label>a 最小<input id="aMin" type="number" value="-20"></label>
+    <label>a 最大<input id="aMax" type="number" value="20"></label>
+  </div>
+  <div class="grid2">
+    <label>b 最小<input id="bMin" type="number" value="-100"></label>
+    <label>b 最大<input id="bMax" type="number" value="100"></label>
+  </div>
+  <div class="grid2">
+    <label>最少質數點<input id="minHits" type="number" value="8" min="1"></label>
+    <label>顯示前幾名<input id="topCount" type="number" value="20" min="1"></label>
+  </div>
+  <button id="analyzeBtn" class="primary">分析全部曲線</button>
+  <button id="cancelAnalyzeBtn" disabled>取消分析</button>
+  <progress id="progress" value="0" max="100"></progress>
+  <div id="rankList"></div>
+  <button id="addSelectedRankBtn">加入多公式比較</button>
+</section>
+
+<section id="compare" class="page">
+  <div class="grid2">
+    <label>a<input id="compareA" type="number" value="3"></label>
+    <label>b<input id="compareB" type="number" value="1"></label>
+  </div>
+  <button id="addFormulaBtn">加入公式</button>
+  <div id="formulaList"></div>
+  <div class="grid2">
+    <button id="selectAllBtn">全選</button>
+    <button id="selectNoneBtn">取消全選</button>
+  </div>
+  <div class="grid2">
+    <button id="removeFormulaBtn">刪除選取</button>
+    <button id="compareBtn" class="primary">比較選取公式</button>
+  </div>
+  <pre id="compareInfo"></pre>
+</section>
+
+<section id="project" class="page">
+  <button id="exportProjectBtn" class="primary">匯出 .spa 專案</button>
+  <label class="fileBtn">匯入 .spa 專案<input id="importProjectInput" type="file" accept=".spa,.json"></label>
+  <button id="exportCsvBtn">匯出比較 CSV</button>
+  <button id="exportPngBtn">匯出 PNG</button>
+  <div class="note">
+    Android：建議部署到 HTTPS 網站後，用 Chrome 開啟，再選「加到主畫面」或「安裝 App」。
+  </div>
+</section>
+</aside>
+
+<section class="stage">
+  <canvas id="canvas"></canvas>
+  <div class="hud">
+    <span id="hudPoints">點數 0</span>
+    <span id="hudFps">FPS --</span>
+  </div>
+  <div id="tooltip" hidden></div>
+</section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
