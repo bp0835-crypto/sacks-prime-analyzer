@@ -3,143 +3,130 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111827">
-<title>Sacks Prime Analyzer v5.3</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="stylesheet" href="styles.css">
+<meta name="theme-color" content="#0f172a">
+<title>Sacks Prime Analyzer v5.4</title>
+<link rel="manifest" href="manifest.webmanifest?v=5.4">
+<link rel="stylesheet" href="styles.css?v=5.4">
 </head>
 <body>
-<header>
+<header class="topbar">
   <div>
-    <h1>Sacks Prime Analyzer <span>v5.3</span></h1>
-    <small>Web / Android / Windows · PWA</small>
+    <h1>Sacks Prime Analyzer <span>v5.4</span></h1>
+    <div class="sub">Clean Build · Web / Android / Windows · Private Collaboration</div>
   </div>
   <button id="installBtn" hidden>安裝 App</button>
 </header>
 
-<main>
-<aside>
-<nav>
-  <button class="tab active" data-tab="plot">繪圖</button>
-  <button class="tab" data-tab="analyze">曲線分析</button>
-  <button class="tab" data-tab="compare">多公式比較</button>
-  <button class="tab" data-tab="collab">協作</button>
-  <button class="tab" data-tab="project">專案</button>
-</nav>
+<main class="layout">
+<aside class="panel">
+  <nav class="tabs">
+    <button class="tab active" data-tab="plot">繪圖</button>
+    <button class="tab" data-tab="analyze">曲線分析</button>
+    <button class="tab" data-tab="compare">多公式比較</button>
+    <button class="tab" data-tab="collab">協作</button>
+    <button class="tab" data-tab="project">專案</button>
+  </nav>
 
-<section id="plot" class="page active">
-  <label>最大整數<input id="maxN" type="number" value="100000" min="100" max="1000000"></label>
-  <div class="grid2">
-    <label>a<input id="singleA" type="number" value="3"></label>
-    <label>b<input id="singleB" type="number" value="1"></label>
-  </div>
-  <label><input id="showAll" type="checkbox"> 顯示全部整數</label>
-  <label><input id="showPrimes" type="checkbox" checked> 顯示全部質數</label>
-  <label><input id="showSingle" type="checkbox" checked> 顯示指定公式</label>
-  <button id="drawBtn" class="primary">重新繪圖</button>
-  <button id="fitBtn">完整範圍</button>
-  <div class="grid2">
-    <input id="locateN" type="number" value="991" min="1">
-    <button id="locateBtn">定位</button>
-  </div>
-  <pre id="singleInfo"></pre>
-</section>
+  <section id="plot" class="page active">
+    <label>最大整數<input id="maxN" type="number" value="100000" min="100" max="1000000" step="10000"></label>
+    <div class="grid2">
+      <label>a<input id="singleA" type="number" value="3"></label>
+      <label>b<input id="singleB" type="number" value="1"></label>
+    </div>
+    <label><input id="showAll" type="checkbox"> 顯示全部整數</label>
+    <label><input id="showPrimes" type="checkbox" checked> 顯示全部質數</label>
+    <label><input id="showSingle" type="checkbox" checked> 顯示指定公式</label>
+    <button id="drawBtn" class="primary">重新繪圖</button>
+    <button id="fitBtn">完整範圍</button>
+    <div class="grid2">
+      <input id="locateN" type="number" value="991" min="1">
+      <button id="locateBtn">定位</button>
+    </div>
+    <pre id="singleInfo"></pre>
+  </section>
 
-<section id="analyze" class="page">
-  <div class="grid2">
-    <label>a 最小<input id="aMin" type="number" value="-20"></label>
-    <label>a 最大<input id="aMax" type="number" value="20"></label>
-  </div>
-  <div class="grid2">
-    <label>b 最小<input id="bMin" type="number" value="-100"></label>
-    <label>b 最大<input id="bMax" type="number" value="100"></label>
-  </div>
-  <div class="grid2">
-    <label>最少質數點<input id="minHits" type="number" value="8" min="1"></label>
-    <label>顯示前幾名<input id="topCount" type="number" value="20" min="1"></label>
-  </div>
-  <button id="analyzeBtn" class="primary">分析全部曲線</button>
-  <button id="cancelAnalyzeBtn" disabled>取消分析</button>
-  <progress id="progress" value="0" max="100"></progress>
-  <div id="rankList"></div>
-  <button id="addSelectedRankBtn">加入多公式比較</button>
-</section>
+  <section id="analyze" class="page">
+    <div class="grid2">
+      <label>a 最小<input id="aMin" type="number" value="-20"></label>
+      <label>a 最大<input id="aMax" type="number" value="20"></label>
+    </div>
+    <div class="grid2">
+      <label>b 最小<input id="bMin" type="number" value="-100"></label>
+      <label>b 最大<input id="bMax" type="number" value="100"></label>
+    </div>
+    <div class="grid2">
+      <label>最少質數點<input id="minHits" type="number" value="8" min="1"></label>
+      <label>顯示前幾名<input id="topCount" type="number" value="20" min="1" max="200"></label>
+    </div>
+    <button id="analyzeBtn" class="primary">分析全部曲線</button>
+    <button id="cancelAnalyzeBtn" disabled>取消分析</button>
+    <progress id="progress" value="0" max="100"></progress>
+    <div class="hint">分析結果可多選，再加入多公式比較與協作房間。</div>
+    <div id="rankList" class="rank-list"></div>
+    <button id="addSelectedRankBtn">加入多公式比較</button>
+  </section>
 
-<section id="compare" class="page">
-  <div class="grid2">
-    <label>a<input id="compareA" type="number" value="3"></label>
-    <label>b<input id="compareB" type="number" value="1"></label>
-  </div>
-  <button id="addFormulaBtn">加入公式</button>
-  <div id="formulaList"></div>
-  <div class="grid2">
-    <button id="selectAllBtn">全選</button>
-    <button id="selectNoneBtn">取消全選</button>
-  </div>
-  <div class="grid2">
-    <button id="removeFormulaBtn">刪除選取</button>
-    <button id="compareBtn" class="primary">比較選取公式</button>
-  </div>
-  <pre id="compareInfo"></pre>
-</section>
+  <section id="compare" class="page">
+    <div class="grid2">
+      <label>a<input id="compareA" type="number" value="3"></label>
+      <label>b<input id="compareB" type="number" value="1"></label>
+    </div>
+    <button id="addFormulaBtn">加入公式</button>
+    <div id="formulaList" class="formula-list"></div>
+    <div class="grid2">
+      <button id="selectAllBtn">全選</button>
+      <button id="selectNoneBtn">取消全選</button>
+    </div>
+    <div class="grid2">
+      <button id="removeFormulaBtn">刪除選取</button>
+      <button id="compareBtn" class="primary">比較選取公式</button>
+    </div>
+    <pre id="compareInfo"></pre>
+  </section>
 
-<section id="collab" class="page">
-  <div class="note">
-    私人即時協作：免登入。所有加入同一房間的裝置會同步公式、聊天室與房間狀態。
-  </div>
+  <section id="collab" class="page">
+    <div class="note">v5.4 私人模式：不使用 Firebase Authentication，直接以 6 位房間碼同步。</div>
+    <label>顯示名稱<input id="displayName" type="text" value="研究者" maxlength="24"></label>
+    <div class="grid2">
+      <button id="createRoomBtn" class="primary">建立房間</button>
+      <button id="leaveRoomBtn" disabled>離開房間</button>
+    </div>
+    <div class="grid2">
+      <input id="roomCodeInput" type="text" maxlength="6" placeholder="6 位房間碼">
+      <button id="joinRoomBtn">加入房間</button>
+    </div>
+    <pre id="roomStatus">私人模式：已就緒，尚未加入房間</pre>
 
-  <label>顯示名稱
-    <input id="displayName" type="text" value="研究者" maxlength="24">
-  </label>
+    <h3>在線成員</h3>
+    <div id="memberList" class="member-list"></div>
 
-  <div class="grid2">
-    <button id="createRoomBtn" class="primary">建立房間</button>
-    <button id="leaveRoomBtn" disabled>離開房間</button>
-  </div>
+    <h3>協作紀錄</h3>
+    <div id="activityList" class="activity-list"></div>
 
-  <div class="grid2">
-    <input id="roomCodeInput" type="text" maxlength="6" placeholder="6 位房間碼">
-    <button id="joinRoomBtn">加入房間</button>
-  </div>
+    <h3>聊天室</h3>
+    <div id="chatList" class="chat-list"></div>
+    <div class="chat-compose">
+      <input id="chatInput" type="text" maxlength="300" placeholder="輸入訊息…">
+      <button id="chatSendBtn" class="primary">送出</button>
+    </div>
+    <div class="hint">Enter 送出，保留最近約 200 則。</div>
+  </section>
 
-  <pre id="roomStatus">私人模式：連線準備中…</pre>
-
-  <h3>在線成員</h3>
-  <div id="memberList" class="member-list"></div>
-
-  <h3>協作紀錄</h3>
-  <div id="activityList" class="activity-list"></div>
-
-  <h3>聊天室</h3>
-  <div id="chatList" class="chat-list"></div>
-  <div class="chat-compose">
-    <input id="chatInput" type="text" maxlength="300" placeholder="輸入訊息…">
-    <button id="chatSendBtn" class="primary">送出</button>
-  </div>
-  <div class="hint">Enter 送出；聊天室保留最近 200 則。</div>
-</section>
-
-<section id="project" class="page">
-  <button id="exportProjectBtn" class="primary">匯出 .spa 專案</button>
-  <label class="fileBtn">匯入 .spa 專案<input id="importProjectInput" type="file" accept=".spa,.json"></label>
-  <button id="exportCsvBtn">匯出比較 CSV</button>
-  <button id="exportPngBtn">匯出 PNG</button>
-  <div class="note">
-    Android：建議部署到 HTTPS 網站後，用 Chrome 開啟，再選「加到主畫面」或「安裝 App」。
-  </div>
-</section>
+  <section id="project" class="page">
+    <button id="exportProjectBtn" class="primary">匯出 .spa 專案</button>
+    <label class="fileBtn">匯入 .spa 專案<input id="importProjectInput" type="file" accept=".spa,.json"></label>
+    <button id="exportCsvBtn">匯出比較 CSV</button>
+    <button id="exportPngBtn">匯出 PNG</button>
+    <div class="note">v5.4 使用全新快取版本，會主動清除舊版 PWA cache。</div>
+  </section>
 </aside>
 
 <section class="stage">
   <canvas id="canvas"></canvas>
-  <div class="hud">
-    <span id="hudPoints">點數 0</span>
-    <span id="hudFps">FPS --</span>
-  </div>
-  <div id="tooltip" hidden></div>
+  <div class="hud"><span id="hudPoints">點數 0</span><span id="hudFps">FPS --</span><span>v5.4</span></div>
 </section>
 </main>
 
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=5.4"></script>
 </body>
 </html>

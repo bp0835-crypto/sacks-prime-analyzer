@@ -1,6 +1,34 @@
 
-const CACHE="sacks-v5-3-1";
-const ASSETS=["./","./index.html","./styles.css","./app.js","./worker.js","./manifest.webmanifest","./icon.svg"];
-self.addEventListener("install",e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS))));
-self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k))))));
-self.addEventListener("fetch",e=>e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request))));
+const CACHE="sacks-v5-4-clean-1";
+const ASSETS=[
+ "./?v=5.4",
+ "./index.html?v=5.4",
+ "./styles.css?v=5.4",
+ "./app.js?v=5.4",
+ "./analysis-worker-v54.js?v=5.4",
+ "./manifest.webmanifest?v=5.4",
+ "./icon.svg?v=5.4"
+];
+self.addEventListener("install",event=>{
+  self.skipWaiting();
+  event.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)));
+});
+self.addEventListener("activate",event=>{
+  event.waitUntil(
+    caches.keys()
+      .then(keys=>Promise.all(keys.map(k=>k===CACHE?Promise.resolve():caches.delete(k))))
+      .then(()=>self.clients.claim())
+  );
+});
+self.addEventListener("fetch",event=>{
+  const url=new URL(event.request.url);
+  if(url.origin===location.origin){
+    event.respondWith(
+      fetch(event.request).then(resp=>{
+        const clone=resp.clone();
+        caches.open(CACHE).then(c=>c.put(event.request,clone)).catch(()=>{});
+        return resp;
+      }).catch(()=>caches.match(event.request))
+    );
+  }
+});
