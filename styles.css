@@ -44,3 +44,7 @@ select{width:100%;background:#0f172a;color:white;border:1px solid var(--line);bo
 .overlap-matrix{border-collapse:collapse;width:max-content;min-width:100%;font-size:11px}
 .overlap-matrix th,.overlap-matrix td{border:1px solid #334155;padding:6px;text-align:center;white-space:nowrap}
 .overlap-matrix th{position:sticky;top:0;background:#172033}
+
+#chatStatus{max-height:90px}
+.chat-msg.pending{opacity:.65}
+.chat-msg.error{background:#5b1f1f}

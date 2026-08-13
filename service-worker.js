@@ -1,13 +1,13 @@
 
-const CACHE="sacks-v5-5-overlap-1";
+const CACHE="sacks-v5-6-chatfix-1";
 const ASSETS=[
- "./?v=5.5",
- "./index.html?v=5.5",
- "./styles.css?v=5.5",
- "./app.js?v=5.5",
- "./analysis-worker-v54.js?v=5.5",
- "./manifest.webmanifest?v=5.5",
- "./icon.svg?v=5.5"
+ "./?v=5.6",
+ "./index.html?v=5.6",
+ "./styles.css?v=5.6",
+ "./app.js?v=5.6",
+ "./analysis-worker-v54.js?v=5.6",
+ "./manifest.webmanifest?v=5.6",
+ "./icon.svg?v=5.6"
 ];
 self.addEventListener("install",event=>{
   self.skipWaiting();
