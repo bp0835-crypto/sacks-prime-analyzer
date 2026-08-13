@@ -1,13 +1,13 @@
 
-const CACHE="sacks-v5-6-1-hotfix-1";
+const CACHE="sacks-v5-7-stablechat-1";
 const ASSETS=[
- "./?v=5.6.1",
- "./index.html?v=5.6.1",
- "./styles.css?v=5.6.1",
- "./app.js?v=5.6.1",
- "./analysis-worker-v54.js?v=5.6.1",
- "./manifest.webmanifest?v=5.6.1",
- "./icon.svg?v=5.6.1"
+ "./?v=5.7",
+ "./index.html?v=5.7",
+ "./styles.css?v=5.7",
+ "./app.js?v=5.7",
+ "./analysis-worker-v54.js?v=5.7",
+ "./manifest.webmanifest?v=5.7",
+ "./icon.svg?v=5.7"
 ];
 self.addEventListener("install",event=>{
   self.skipWaiting();

@@ -1,4 +1,9 @@
 
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js";
+import {
+  getDatabase, ref, set, push, onValue, onDisconnect, remove, serverTimestamp, get
+} from "https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js";
+
 const firebaseConfig = {
   apiKey: "AIzaSyCuVyNbd1O5a-SW_kb7NGNFbf4sYxVrmXI",
   authDomain: "sacks-prime-analyzer.firebaseapp.com",
@@ -9,58 +14,11 @@ const firebaseConfig = {
   appId: "1:177114075419:web:b2f2b598561adb16ee83be"
 };
 
-
-let firebaseReady=false;
-let firebaseInitPromise=null;
-let db=null;
-let initializeApp,getDatabase,ref,set,push,onValue,onDisconnect,remove,serverTimestamp,get;
-
-async function ensureFirebase(){
-  if(firebaseReady) return true;
-  if(firebaseInitPromise) return firebaseInitPromise;
-
-  firebaseInitPromise=(async()=>{
-    try{
-      const appMod=await import("https://www.gstatic.com/firebasejs/12.17.1/firebase-app.js");
-      const dbMod=await import("https://www.gstatic.com/firebasejs/12.17.1/firebase-database.js");
-
-      initializeApp=appMod.initializeApp;
-      getDatabase=dbMod.getDatabase;
-      ref=dbMod.ref;
-      set=dbMod.set;
-      push=dbMod.push;
-      onValue=dbMod.onValue;
-      onDisconnect=dbMod.onDisconnect;
-      remove=dbMod.remove;
-      serverTimestamp=dbMod.serverTimestamp;
-      get=dbMod.get;
-
-      const firebaseApp=initializeApp(firebaseConfig);
-      db=getDatabase(firebaseApp);
-      firebaseReady=true;
-
-      const rs=$("#roomStatus");
-      if(rs && !state.roomId) rs.textContent="私人模式：Firebase 已就緒，尚未加入房間";
-      const cs=$("#chatStatus");
-      if(cs && !state.roomId) cs.textContent="聊天室：Firebase 已就緒";
-      return true;
-    }catch(e){
-      console.error("Firebase dynamic load failed",e);
-      const rs=$("#roomStatus");
-      if(rs) rs.textContent="私人模式：Firebase 載入失敗，但繪圖與分析仍可使用\\n"+e.message;
-      const cs=$("#chatStatus");
-      if(cs) cs.textContent="聊天室：Firebase 載入失敗";
-      firebaseInitPromise=null;
-      return false;
-    }
-  })();
-
-  return firebaseInitPromise;
-}
-
+const firebaseApp=initializeApp(firebaseConfig);
+const db=getDatabase(firebaseApp);
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const canvas=$("#canvas"),ctx=canvas.getContext("2d",{alpha:false}),stage=document.querySelector(".stage");
-const CLIENT_KEY="sacks-v561-client-id";
+const CLIENT_KEY="sacks-v57-client-id";
 let clientId=localStorage.getItem(CLIENT_KEY);
 if(!clientId){clientId=(crypto.randomUUID?crypto.randomUUID():"c-"+Date.now()+"-"+Math.random().toString(36).slice(2));localStorage.setItem(CLIENT_KEY,clientId)}
 
@@ -119,71 +77,88 @@ function showOverlapMatrix(){
 }
 
 function locate(v){v=Math.max(1,Math.min(state.maxN,Math.round(v)));state.selectedN=v;const w=canvas.width/state.dpr,h=canvas.height/state.dpr;state.scale=Math.max(state.scale,Math.min(w,h)/(Math.max(5,Math.sqrt(v)*.14)));state.panX=-state.x[v]*state.scale;state.panY=state.y[v]*state.scale;state.dirty=true;$("#singleInfo").textContent=`數值：${v}\n是否質數：${state.prime[v]?"是":"否"}\nSacks 座標：(${state.x[v].toFixed(6)}, ${state.y[v].toFixed(6)})`}
-function analyze(){if(state.worker)return;const cfg={maxN:state.maxN,aMin:+$("#aMin").value,aMax:+$("#aMax").value,bMin:+$("#bMin").value,bMax:+$("#bMax").value,minHits:+$("#minHits").value};const combos=(cfg.aMax-cfg.aMin+1)*(cfg.bMax-cfg.bMin+1);if(combos>250000)return alert("搜尋範圍過大");const w=new Worker("analysis-worker-v54.js?v=5.6.1");state.worker=w;$("#analyzeBtn").disabled=true;$("#cancelAnalyzeBtn").disabled=false;w.onmessage=e=>{if(e.data.type==="progress")$("#progress").value=e.data.value;if(e.data.type==="done"){state.ranked=e.data.ranked;state.worker=null;$("#analyzeBtn").disabled=false;$("#cancelAnalyzeBtn").disabled=true;$("#progress").value=100;renderRanks()}};w.postMessage(cfg)}
+function analyze(){if(state.worker)return;const cfg={maxN:state.maxN,aMin:+$("#aMin").value,aMax:+$("#aMax").value,bMin:+$("#bMin").value,bMax:+$("#bMax").value,minHits:+$("#minHits").value};const combos=(cfg.aMax-cfg.aMin+1)*(cfg.bMax-cfg.bMin+1);if(combos>250000)return alert("搜尋範圍過大");const w=new Worker("analysis-worker-v54.js?v=5.7");state.worker=w;$("#analyzeBtn").disabled=true;$("#cancelAnalyzeBtn").disabled=false;w.onmessage=e=>{if(e.data.type==="progress")$("#progress").value=e.data.value;if(e.data.type==="done"){state.ranked=e.data.ranked;state.worker=null;$("#analyzeBtn").disabled=false;$("#cancelAnalyzeBtn").disabled=true;$("#progress").value=100;renderRanks()}};w.postMessage(cfg)}
 function renderRanks(){const box=$("#rankList");box.innerHTML="";state.rankSelected.clear();state.ranked.slice(0,+$("#topCount").value||20).forEach((r,i)=>{const row=document.createElement("div");row.className="rank";row.innerHTML=`<input class="rsel" data-i="${i}" type="checkbox"><div>${i+1}. ${formulaText(r.a,r.b)}</div><div>D=${r.D}</div><div>${r.count}</div>`;box.appendChild(row)});$$(".rsel").forEach(cb=>cb.onchange=e=>{const i=+e.target.dataset.i;if(e.target.checked)state.rankSelected.add(i);else state.rankSelected.delete(i);e.target.closest(".rank").classList.toggle("selected",e.target.checked)})}
 function addSelectedRanks(){for(const i of state.rankSelected){const r=state.ranked[i];if(!state.formulas.some(f=>f.a===r.a&&f.b===r.b))state.formulas.push({a:r.a,b:r.b,enabled:true,selected:false})}refreshFormulaList();switchTab("compare");compareSelected();syncFormulas("加入分析曲線")}
 function randomRoomCode(){const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let o="";for(let i=0;i<6;i++)o+=chars[Math.floor(Math.random()*chars.length)];return o}
 const cleanCode=v=>String(v||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
 const displayName=()=>($("#displayName").value||"研究者").trim().slice(0,24)||"研究者";
-async function logActivity(text){if(!state.roomId)return;if(!(await ensureFirebase()))return;await set(push(ref(db,`rooms/${state.roomId}/activity`)),{uid:clientId,name:displayName(),text,at:serverTimestamp()})}
-async function syncFormulas(reason="更新公式"){if(!state.roomId||state.syncingRemote)return;if(!(await ensureFirebase()))return;await set(ref(db,`rooms/${state.roomId}/formulas`),state.formulas.map(f=>({a:f.a,b:f.b,enabled:!!f.enabled})));await logActivity(reason)}
+async function logActivity(text){if(!state.roomId)return;await set(push(ref(db,`rooms/${state.roomId}/activity`)),{uid:clientId,name:displayName(),text,at:serverTimestamp()})}
+async function syncFormulas(reason="更新公式"){if(!state.roomId||state.syncingRemote)return;await set(ref(db,`rooms/${state.roomId}/formulas`),state.formulas.map(f=>({a:f.a,b:f.b,enabled:!!f.enabled})));await logActivity(reason)}
 function detach(){for(const k of["roomUnsub","membersUnsub","activitiesUnsub","chatUnsub"]){if(state[k]){state[k]();state[k]=null}}}
-async function joinRoom(code,create=false){if(!(await ensureFirebase()))return alert("Firebase 目前無法連線，請稍後再試");code=cleanCode(code);if(code.length!==6)return alert("房間碼必須 6 位");const rr=ref(db,`rooms/${code}`),snap=await get(rr);if(!create&&!snap.exists())return alert("找不到房間");if(create&&snap.exists())return joinRoom(randomRoomCode(),true);if(state.roomId)await leaveRoom(false);if(create)await set(rr,{meta:{createdBy:clientId,createdAt:serverTimestamp(),version:"5.6"},formulas:state.formulas.map(f=>({a:f.a,b:f.b,enabled:!!f.enabled}))});state.roomId=code;$("#roomCodeInput").value=code;$("#leaveRoomBtn").disabled=false;const mr=ref(db,`rooms/${code}/members/${clientId}`);await set(mr,{name:displayName(),joinedAt:serverTimestamp(),online:true});onDisconnect(mr).remove();
+async function joinRoom(code,create=false){code=cleanCode(code);if(code.length!==6)return alert("房間碼必須 6 位");const rr=ref(db,`rooms/${code}`),snap=await get(rr);if(!create&&!snap.exists())return alert("找不到房間");if(create&&snap.exists())return joinRoom(randomRoomCode(),true);if(state.roomId)await leaveRoom(false);if(create)await set(rr,{meta:{createdBy:clientId,createdAt:serverTimestamp(),version:"5.7"},formulas:state.formulas.map(f=>({a:f.a,b:f.b,enabled:!!f.enabled}))});state.roomId=code;$("#roomCodeInput").value=code;$("#leaveRoomBtn").disabled=false;const mr=ref(db,`rooms/${code}/members/${clientId}`);await set(mr,{name:displayName(),joinedAt:serverTimestamp(),online:true});onDisconnect(mr).remove();
  state.roomUnsub=onValue(ref(db,`rooms/${code}/formulas`),s=>{const v=s.val();if(!v)return;const arr=Array.isArray(v)?v:Object.keys(v).sort((a,b)=>+a-+b).map(k=>v[k]);state.syncingRemote=true;state.formulas=arr.filter(Boolean).map(f=>({a:+f.a||0,b:+f.b||0,enabled:f.enabled!==false,selected:false}));refreshFormulaList();compareSelected();state.syncingRemote=false});
  state.membersUnsub=onValue(ref(db,`rooms/${code}/members`),s=>{const box=$("#memberList");box.innerHTML="";Object.entries(s.val()||{}).forEach(([uid,m])=>{const d=document.createElement("div");d.className="member";d.innerHTML=`<span class="dot"></span>${esc(m.name||"研究者")}${uid===clientId?"（你）":""}`;box.appendChild(d)})});
  state.activitiesUnsub=onValue(ref(db,`rooms/${code}/activity`),s=>{const a=[];s.forEach(c=>a.push(c.val()));a.sort((x,y)=>(y.at||0)-(x.at||0));const box=$("#activityList");box.innerHTML="";a.slice(0,40).forEach(x=>{const d=document.createElement("div");d.className="activity";d.textContent=`${x.name||"研究者"}：${x.text||""}`;box.appendChild(d)})});
  state.chatUnsub=onValue(ref(db,`rooms/${code}/chat`),s=>{
- const a=[];
- s.forEach(c=>{
-   const v=c.val()||{};
-   a.push({id:c.key,uid:v.uid||"",name:v.name||"研究者",message:v.message||"",at:v.at||0,clientAt:v.clientAt||0});
+  const rows=[];
+  s.forEach(c=>{
+    const v=c.val()||{};
+    rows.push({
+      id:c.key,
+      uid:v.uid||"",
+      name:v.name||"研究者",
+      message:v.message||"",
+      at:typeof v.at==="number"?v.at:0,
+      clientAt:typeof v.clientAt==="number"?v.clientAt:0
+    });
+  });
+  rows.sort((a,b)=>((a.at||a.clientAt)-(b.at||b.clientAt))||String(a.id).localeCompare(String(b.id)));
+  const box=$("#chatList");
+  box.innerHTML="";
+  rows.slice(-200).forEach(m=>{
+    const d=document.createElement("div");
+    d.className="chat-msg"+(m.uid===clientId?" mine":"");
+    const meta=document.createElement("div");
+    meta.className="meta";
+    const ts=m.at||m.clientAt;
+    meta.textContent=`${m.name} · ${ts?new Date(ts).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"}):"…"}`;
+    const body=document.createElement("div");
+    body.textContent=m.message;
+    d.append(meta,body);
+    box.appendChild(d);
+  });
+  box.scrollTop=box.scrollHeight;
+  const status=$("#chatStatus");
+  if(status)status.textContent=`聊天室：已同步 ${rows.length} 則訊息`;
+ },err=>{
+  const status=$("#chatStatus");
+  if(status)status.textContent="聊天室讀取失敗："+err.message;
  });
- a.sort((x,y)=>((x.at||x.clientAt||0)-(y.at||y.clientAt||0)) || String(x.id).localeCompare(String(y.id)));
- const box=$("#chatList");box.innerHTML="";
- a.slice(-200).forEach(m=>{
-   const d=document.createElement("div");d.className="chat-msg"+(m.uid===clientId?" mine":"");
-   const meta=document.createElement("div");meta.className="meta";
-   const ts=m.at||m.clientAt;
-   meta.textContent=`${m.name||"研究者"} · ${ts?new Date(ts).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"}):"…"}`;
-   const body=document.createElement("div");body.textContent=m.message||"";
-   d.append(meta,body);box.appendChild(d);
- });
- box.scrollTop=box.scrollHeight;
- $("#chatStatus").textContent=`聊天室：已同步 ${a.length} 則訊息`;
-},err=>{
- $("#chatStatus").textContent="聊天室讀取失敗："+err.message;
-});
  $("#roomStatus").textContent=`私人模式：已連線\n房間：${code}\nClient：${clientId.slice(0,10)}…`;await logActivity(create?"建立房間":"加入房間")}
-async function leaveRoom(log=true){if(!state.roomId)return;if(!(await ensureFirebase())){detach();state.roomId=null;return;}const code=state.roomId;if(log)await logActivity("離開房間");try{await remove(ref(db,`rooms/${code}/members/${clientId}`))}catch{}detach();state.roomId=null;$("#leaveRoomBtn").disabled=true;$("#roomStatus").textContent="私人模式：已就緒，尚未加入房間";$("#memberList").innerHTML=$("#activityList").innerHTML=$("#chatList").innerHTML="";$("#chatStatus").textContent="聊天室：尚未加入房間"}
+async function leaveRoom(log=true){if(!state.roomId)return;const code=state.roomId;if(log)await logActivity("離開房間");try{await remove(ref(db,`rooms/${code}/members/${clientId}`))}catch{}detach();state.roomId=null;$("#leaveRoomBtn").disabled=true;$("#roomStatus").textContent="私人模式：已就緒，尚未加入房間";$("#memberList").innerHTML=$("#activityList").innerHTML=$("#chatList").innerHTML="";const cs=$("#chatStatus");if(cs)cs.textContent="聊天室：尚未加入房間"}
 async function sendChat(){
  if(!state.roomId)return alert("請先加入房間");
- if(!(await ensureFirebase()))return alert("Firebase 目前無法連線，請稍後再試");
- const input=$("#chatInput"),message=(input.value||"").trim();
+ const input=$("#chatInput");
+ const message=(input.value||"").trim();
  if(!message)return;
+
  const msgRef=push(ref(db,`rooms/${state.roomId}/chat`));
  const payload={
    uid:clientId,
    name:displayName(),
-   message,
+   message:message,
    clientAt:Date.now(),
    at:serverTimestamp()
  };
- $("#chatStatus").textContent="聊天室：正在送出…";
- input.value="";
+
+ const status=$("#chatStatus");
+ if(status)status.textContent="聊天室：正在送出…";
+
  try{
    await set(msgRef,payload);
-   $("#chatStatus").textContent="聊天室：訊息已送出";
- }catch(e){
-   input.value=message;
-   $("#chatStatus").textContent="聊天室送出失敗："+e.message;
-   console.error("sendChat failed",e);
+   input.value="";
+   if(status)status.textContent="聊天室：已送出，等待同步";
+ }catch(err){
+   if(status)status.textContent="聊天室送出失敗："+err.message;
+   console.error(err);
  }
-}/chat`)),{uid:clientId,name:displayName(),message,at:serverTimestamp()});input.value=""}
+}
 function downloadBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1200)}
-function exportProject(){const d={format:"SacksPrimeAnalyzerProject",version:"5.6",maximum:state.maxN,showAll:$("#showAll").checked,showPrimes:$("#showPrimes").checked,single:{a:+$("#singleA").value,b:+$("#singleB").value},formulas:state.formulas.map(f=>({a:f.a,b:f.b,enabled:f.enabled}))};downloadBlob(new Blob([JSON.stringify(d,null,2)],{type:"application/json"}),"Sacks_Project_v5.6.1.spa")}
+function exportProject(){const d={format:"SacksPrimeAnalyzerProject",version:"5.7",maximum:state.maxN,showAll:$("#showAll").checked,showPrimes:$("#showPrimes").checked,single:{a:+$("#singleA").value,b:+$("#singleB").value},formulas:state.formulas.map(f=>({a:f.a,b:f.b,enabled:f.enabled}))};downloadBlob(new Blob([JSON.stringify(d,null,2)],{type:"application/json"}),"Sacks_Project_v5.7.spa")}
 async function importProject(file){try{const d=JSON.parse(await file.text());if(d.format!=="SacksPrimeAnalyzerProject")throw Error("不是有效專案");$("#maxN").value=d.maximum||100000;$("#showAll").checked=!!d.showAll;$("#showPrimes").checked=d.showPrimes!==false;$("#singleA").value=d.single?.a??3;$("#singleB").value=d.single?.b??1;if(Array.isArray(d.formulas))state.formulas=d.formulas.map(f=>({...f,selected:false}));generate();refreshFormulaList();compareSelected();syncFormulas("匯入專案")}catch(e){alert("匯入失敗："+e.message)}}
-function exportCsv(){const rows=[["formula","a","b","D","prime_count","prime_values"]];for(const f of state.formulas.filter(f=>f.enabled)){const v=curveValues(f.a,f.b);rows.push([formulaText(f.a,f.b),f.a,f.b,disc(f.a,f.b),v.length,v.join(" ")])}const csv=rows.map(r=>r.map(x=>`"${String(x).replaceAll('"','""')}"`).join(",")).join("\r\n");downloadBlob(new Blob(["\ufeff"+csv],{type:"text/csv"}),"sacks_v5.6.1_comparison.csv")}
-function exportPng(){const a=document.createElement("a");a.download="sacks_v5.6.1.png";a.href=canvas.toDataURL("image/png");a.click()}
+function exportCsv(){const rows=[["formula","a","b","D","prime_count","prime_values"]];for(const f of state.formulas.filter(f=>f.enabled)){const v=curveValues(f.a,f.b);rows.push([formulaText(f.a,f.b),f.a,f.b,disc(f.a,f.b),v.length,v.join(" ")])}const csv=rows.map(r=>r.map(x=>`"${String(x).replaceAll('"','""')}"`).join(",")).join("\r\n");downloadBlob(new Blob(["\ufeff"+csv],{type:"text/csv"}),"sacks_v5.7_comparison.csv")}
+function exportPng(){const a=document.createElement("a");a.download="sacks_v5.7.png";a.href=canvas.toDataURL("image/png");a.click()}
 function switchTab(n){$$(".tab").forEach(t=>t.classList.toggle("active",t.dataset.tab===n));$$(".page").forEach(p=>p.classList.toggle("active",p.id===n))}
 $$(".tab").forEach(t=>t.onclick=()=>switchTab(t.dataset.tab));
 $("#drawBtn").onclick=generate;$("#fitBtn").onclick=fit;$("#locateBtn").onclick=()=>locate(+$("#locateN").value);
@@ -202,14 +177,5 @@ $("#chatSendBtn").onclick=sendChat;$("#chatInput").addEventListener("keydown",e=
 $("#exportProjectBtn").onclick=exportProject;$("#importProjectInput").onchange=e=>e.target.files[0]&&importProject(e.target.files[0]);$("#exportCsvBtn").onclick=exportCsv;$("#exportPngBtn").onclick=exportPng;
 let drag=false,lx=0,ly=0;canvas.addEventListener("pointerdown",e=>{drag=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId)});canvas.addEventListener("pointermove",e=>{if(!drag)return;state.panX+=e.clientX-lx;state.panY+=e.clientY-ly;lx=e.clientX;ly=e.clientY;state.dirty=true});canvas.addEventListener("pointerup",()=>drag=false);canvas.addEventListener("wheel",e=>{e.preventDefault();const r=canvas.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top,[wx,wy]=sw(sx,sy);state.scale=Math.max(.02,Math.min(500,state.scale*Math.exp(-e.deltaY*.0015)));const[nsx,nsy]=ws(wx,wy);state.panX+=sx-nsx;state.panY+=sy-nsy;state.dirty=true},{passive:false});
 let deferredPrompt=null;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;$("#installBtn").hidden=false});$("#installBtn").onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$("#installBtn").hidden=true}};
-// 核心功能先啟動；Firebase 延後初始化，避免網路/CDN問題拖垮整個 App。
-generate();
-refreshFormulaList();
-requestAnimationFrame(render);
-
-if("serviceWorker" in navigator && location.protocol!=="file:"){
-  navigator.serviceWorker.register("service-worker.js?v=5.6.1",{updateViaCache:"none"}).catch(console.error);
-}
-
-// 不阻塞主程式；協作功能背景準備。
-setTimeout(()=>{ ensureFirebase(); }, 0);
+if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("service-worker.js?v=5.7",{updateViaCache:"none"}).catch(console.error);
+generate();refreshFormulaList();requestAnimationFrame(render);
