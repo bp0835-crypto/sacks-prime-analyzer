@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
-<title>Sacks Prime Analyzer v5.4</title>
-<link rel="manifest" href="manifest.webmanifest?v=5.4">
-<link rel="stylesheet" href="styles.css?v=5.4">
+<title>Sacks Prime Analyzer v5.5</title>
+<link rel="manifest" href="manifest.webmanifest?v=5.5">
+<link rel="stylesheet" href="styles.css?v=5.5">
 </head>
 <body>
 <header class="topbar">
   <div>
-    <h1>Sacks Prime Analyzer <span>v5.4</span></h1>
+    <h1>Sacks Prime Analyzer <span>v5.5</span></h1>
     <div class="sub">Clean Build · Web / Android / Windows · Private Collaboration</div>
   </div>
   <button id="installBtn" hidden>安裝 App</button>
@@ -82,10 +82,18 @@
       <button id="compareBtn" class="primary">比較選取公式</button>
     </div>
     <pre id="compareInfo"></pre>
+    <h3>重疊分析</h3>
+    <label>基準公式<select id="overlapBase"></select></label>
+    <div class="grid2">
+      <button id="overlapAnalyzeBtn" class="primary">分析與哪些線重疊</button>
+      <button id="overlapMatrixBtn">全部重疊矩陣</button>
+    </div>
+    <div id="overlapResults" class="overlap-results"></div>
+    <pre id="overlapPoints">選擇一條公式後，可查看它與其他公式的共同質數點。</pre>
   </section>
 
   <section id="collab" class="page">
-    <div class="note">v5.4 私人模式：不使用 Firebase Authentication，直接以 6 位房間碼同步。</div>
+    <div class="note">v5.5 私人模式：不使用 Firebase Authentication，直接以 6 位房間碼同步。</div>
     <label>顯示名稱<input id="displayName" type="text" value="研究者" maxlength="24"></label>
     <div class="grid2">
       <button id="createRoomBtn" class="primary">建立房間</button>
@@ -117,16 +125,16 @@
     <label class="fileBtn">匯入 .spa 專案<input id="importProjectInput" type="file" accept=".spa,.json"></label>
     <button id="exportCsvBtn">匯出比較 CSV</button>
     <button id="exportPngBtn">匯出 PNG</button>
-    <div class="note">v5.4 使用全新快取版本，會主動清除舊版 PWA cache。</div>
+    <div class="note">v5.5 使用全新快取版本，會主動清除舊版 PWA cache。</div>
   </section>
 </aside>
 
 <section class="stage">
   <canvas id="canvas"></canvas>
-  <div class="hud"><span id="hudPoints">點數 0</span><span id="hudFps">FPS --</span><span>v5.4</span></div>
+  <div class="hud"><span id="hudPoints">點數 0</span><span id="hudFps">FPS --</span><span>v5.5</span></div>
 </section>
 </main>
 
-<script type="module" src="app.js?v=5.4"></script>
+<script type="module" src="app.js?v=5.5"></script>
 </body>
 </html>

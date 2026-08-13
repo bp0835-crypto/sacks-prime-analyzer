@@ -1,38 +1,15 @@
-Sacks Prime Analyzer v5.4 Clean Build
+Sacks Prime Analyzer v5.5 — Overlap Analysis
 
-這是完整重建版，不是從舊版覆寫拼接。
+新增：
+- 選擇基準公式，查看它與哪些公式重疊
+- 共同質數點數、重疊率、對方質數點數
+- 點選比較列列出所有共同質數
+- 點選後圖上聚焦比較兩條公式
+- 全部啟用公式的兩兩重疊矩陣
 
-重要：
-1. GitHub Repository 先刪除舊網站檔案，再上傳本資料夾內容。
-2. v5.4 不使用 Firebase Authentication。
-3. v5.4 使用新的 analysis-worker-v54.js，不再使用舊 worker.js。
-4. Service Worker 會主動刪除所有舊 cache。
-5. app.js / CSS / Worker / Manifest 全部帶 v5.4 cache-busting。
+快取：
+- 全新 sacks-v5-5-overlap-1
+- 主要資源使用 ?v=5.5
+- Service Worker 啟用時刪除其他舊 cache
 
-應保留的網站檔案：
-- index.html
-- app.js
-- styles.css
-- analysis-worker-v54.js
-- service-worker.js
-- manifest.webmanifest
-- icon.svg
-- .nojekyll
-- README.txt
-
-請刪除舊的：
-- worker.js
-- 舊版 app.js / index.html / styles.css / manifest / service-worker
-- 任何 v5.0~v5.3 不再需要的檔案
-
-Realtime Database Rules（私人模式）：
-{
-  "rules": {
-    "rooms": {
-      "$roomId": {
-        ".read": true,
-        ".write": true
-      }
-    }
-  }
-}
+保留 v5.4：自動分析、多公式比較、D、私人房間、群聊、在線成員、.spa、CSV、PNG、PWA。

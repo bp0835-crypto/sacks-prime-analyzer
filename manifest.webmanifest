@@ -1,14 +1,14 @@
 {
-  "name": "Sacks Prime Analyzer v5.4 Clean",
-  "short_name": "Sacks v5.4",
-  "start_url": "./?v=5.4",
+  "name": "Sacks Prime Analyzer v5.5 Overlap",
+  "short_name": "Sacks v5.5",
+  "start_url": "./?v=5.5",
   "display": "standalone",
   "background_color": "#0b1020",
   "theme_color": "#0f172a",
-  "description": "Sacks 螺旋質數分析、私人即時協作與聊天室。",
+  "description": "Sacks 螺旋質數分析、公式重疊分析、私人即時協作與聊天室。",
   "icons": [
     {
-      "src": "icon.svg?v=5.4",
+      "src": "icon.svg?v=5.5",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
