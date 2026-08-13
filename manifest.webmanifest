@@ -1,14 +1,14 @@
 {
-  "name": "Sacks Prime Analyzer v5.7 Stable Chat",
-  "short_name": "Sacks v5.7",
-  "start_url": "./?v=5.7",
+  "name": "Sacks Prime Analyzer v5.8 Host Roles",
+  "short_name": "Sacks v5.8",
+  "start_url": "./?v=5.8",
   "display": "standalone",
   "background_color": "#0b1020",
   "theme_color": "#0f172a",
-  "description": "Sacks 螺旋質數分析、公式重疊分析、私人即時協作與穩定版聊天室。",
+  "description": "Sacks 螺旋分析、私人協作、聊天室與房主權限。",
   "icons": [
     {
-      "src": "icon.svg?v=5.7",
+      "src": "icon.svg?v=5.8",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"

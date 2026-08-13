@@ -18,7 +18,7 @@ const firebaseApp=initializeApp(firebaseConfig);
 const db=getDatabase(firebaseApp);
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const canvas=$("#canvas"),ctx=canvas.getContext("2d",{alpha:false}),stage=document.querySelector(".stage");
-const CLIENT_KEY="sacks-v57-client-id";
+const CLIENT_KEY="sacks-v58-client-id";
 let clientId=localStorage.getItem(CLIENT_KEY);
 if(!clientId){clientId=(crypto.randomUUID?crypto.randomUUID():"c-"+Date.now()+"-"+Math.random().toString(36).slice(2));localStorage.setItem(CLIENT_KEY,clientId)}
 
@@ -26,7 +26,7 @@ const state={
  maxN:100000,prime:null,x:null,y:null,scale:1,panX:0,panY:0,dpr:1,dirty:true,selectedN:null,
  formulas:[{a:3,b:1,enabled:true,selected:false},{a:17,b:17,enabled:true,selected:false}],
  comparisonSets:[],ranked:[],rankSelected:new Set(),worker:null,lastFrame:performance.now(),fps:0,
- roomId:null,roomUnsub:null,membersUnsub:null,activitiesUnsub:null,chatUnsub:null,syncingRemote:false
+ roomId:null,roomUnsub:null,membersUnsub:null,activitiesUnsub:null,chatUnsub:null,metaUnsub:null,selfRoleUnsub:null,kickUnsub:null,syncingRemote:false,ownerUid:null,role:"viewer",roomLocked:false
 };
 const palette=["#f97316","#22c55e","#3b82f6","#a855f7","#eab308","#ec4899","#14b8a6","#8b5cf6","#84cc16","#06b6d4"];
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
@@ -77,88 +77,51 @@ function showOverlapMatrix(){
 }
 
 function locate(v){v=Math.max(1,Math.min(state.maxN,Math.round(v)));state.selectedN=v;const w=canvas.width/state.dpr,h=canvas.height/state.dpr;state.scale=Math.max(state.scale,Math.min(w,h)/(Math.max(5,Math.sqrt(v)*.14)));state.panX=-state.x[v]*state.scale;state.panY=state.y[v]*state.scale;state.dirty=true;$("#singleInfo").textContent=`數值：${v}\n是否質數：${state.prime[v]?"是":"否"}\nSacks 座標：(${state.x[v].toFixed(6)}, ${state.y[v].toFixed(6)})`}
-function analyze(){if(state.worker)return;const cfg={maxN:state.maxN,aMin:+$("#aMin").value,aMax:+$("#aMax").value,bMin:+$("#bMin").value,bMax:+$("#bMax").value,minHits:+$("#minHits").value};const combos=(cfg.aMax-cfg.aMin+1)*(cfg.bMax-cfg.bMin+1);if(combos>250000)return alert("搜尋範圍過大");const w=new Worker("analysis-worker-v54.js?v=5.7");state.worker=w;$("#analyzeBtn").disabled=true;$("#cancelAnalyzeBtn").disabled=false;w.onmessage=e=>{if(e.data.type==="progress")$("#progress").value=e.data.value;if(e.data.type==="done"){state.ranked=e.data.ranked;state.worker=null;$("#analyzeBtn").disabled=false;$("#cancelAnalyzeBtn").disabled=true;$("#progress").value=100;renderRanks()}};w.postMessage(cfg)}
+function analyze(){if(state.worker)return;const cfg={maxN:state.maxN,aMin:+$("#aMin").value,aMax:+$("#aMax").value,bMin:+$("#bMin").value,bMax:+$("#bMax").value,minHits:+$("#minHits").value};const combos=(cfg.aMax-cfg.aMin+1)*(cfg.bMax-cfg.bMin+1);if(combos>250000)return alert("搜尋範圍過大");const w=new Worker("analysis-worker-v54.js?v=5.8");state.worker=w;$("#analyzeBtn").disabled=true;$("#cancelAnalyzeBtn").disabled=false;w.onmessage=e=>{if(e.data.type==="progress")$("#progress").value=e.data.value;if(e.data.type==="done"){state.ranked=e.data.ranked;state.worker=null;$("#analyzeBtn").disabled=false;$("#cancelAnalyzeBtn").disabled=true;$("#progress").value=100;renderRanks()}};w.postMessage(cfg)}
 function renderRanks(){const box=$("#rankList");box.innerHTML="";state.rankSelected.clear();state.ranked.slice(0,+$("#topCount").value||20).forEach((r,i)=>{const row=document.createElement("div");row.className="rank";row.innerHTML=`<input class="rsel" data-i="${i}" type="checkbox"><div>${i+1}. ${formulaText(r.a,r.b)}</div><div>D=${r.D}</div><div>${r.count}</div>`;box.appendChild(row)});$$(".rsel").forEach(cb=>cb.onchange=e=>{const i=+e.target.dataset.i;if(e.target.checked)state.rankSelected.add(i);else state.rankSelected.delete(i);e.target.closest(".rank").classList.toggle("selected",e.target.checked)})}
 function addSelectedRanks(){for(const i of state.rankSelected){const r=state.ranked[i];if(!state.formulas.some(f=>f.a===r.a&&f.b===r.b))state.formulas.push({a:r.a,b:r.b,enabled:true,selected:false})}refreshFormulaList();switchTab("compare");compareSelected();syncFormulas("加入分析曲線")}
 function randomRoomCode(){const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let o="";for(let i=0;i<6;i++)o+=chars[Math.floor(Math.random()*chars.length)];return o}
+
+function isOwner(){return !!state.roomId&&state.ownerUid===clientId}
+function canEdit(){return isOwner()||(!state.roomLocked&&state.role==="editor")}
+function roleLabel(r){return r==="owner"?"👑 房主":r==="editor"?"編輯者":"觀看者"}
+async function setMemberRole(uid,role){if(!isOwner()||uid===clientId)return;await set(ref(db,`rooms/${state.roomId}/members/${uid}/role`),role)}
+async function kickMember(uid){if(!isOwner()||uid===clientId)return;if(!confirm("確定踢出這位成員？"))return;await set(ref(db,`rooms/${state.roomId}/kicks/${uid}`),{at:serverTimestamp()});await remove(ref(db,`rooms/${state.roomId}/members/${uid}`));await logActivity("房主踢出一位成員")}
+async function transferOwner(uid){if(!isOwner()||uid===clientId)return;if(!confirm("確定移交房主？"))return;await set(ref(db,`rooms/${state.roomId}/meta/ownerUid`),uid);await set(ref(db,`rooms/${state.roomId}/members/${uid}/role`),"owner");await set(ref(db,`rooms/${state.roomId}/members/${clientId}/role`),"editor");await logActivity("房主已移交")}
+async function toggleRoomLock(){if(!isOwner())return;await set(ref(db,`rooms/${state.roomId}/meta/locked`),!state.roomLocked)}
+async function clearRoomChat(){if(!isOwner())return;if(!confirm("確定清空聊天室？"))return;await remove(ref(db,`rooms/${state.roomId}/chat`));await logActivity("房主清空聊天室")}
 const cleanCode=v=>String(v||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6);
 const displayName=()=>($("#displayName").value||"研究者").trim().slice(0,24)||"研究者";
 async function logActivity(text){if(!state.roomId)return;await set(push(ref(db,`rooms/${state.roomId}/activity`)),{uid:clientId,name:displayName(),text,at:serverTimestamp()})}
-async function syncFormulas(reason="更新公式"){if(!state.roomId||state.syncingRemote)return;await set(ref(db,`rooms/${state.roomId}/formulas`),state.formulas.map(f=>({a:f.a,b:f.b,enabled:!!f.enabled})));await logActivity(reason)}
-function detach(){for(const k of["roomUnsub","membersUnsub","activitiesUnsub","chatUnsub"]){if(state[k]){state[k]();state[k]=null}}}
-async function joinRoom(code,create=false){code=cleanCode(code);if(code.length!==6)return alert("房間碼必須 6 位");const rr=ref(db,`rooms/${code}`),snap=await get(rr);if(!create&&!snap.exists())return alert("找不到房間");if(create&&snap.exists())return joinRoom(randomRoomCode(),true);if(state.roomId)await leaveRoom(false);if(create)await set(rr,{meta:{createdBy:clientId,createdAt:serverTimestamp(),version:"5.7"},formulas:state.formulas.map(f=>({a:f.a,b:f.b,enabled:!!f.enabled}))});state.roomId=code;$("#roomCodeInput").value=code;$("#leaveRoomBtn").disabled=false;const mr=ref(db,`rooms/${code}/members/${clientId}`);await set(mr,{name:displayName(),joinedAt:serverTimestamp(),online:true});onDisconnect(mr).remove();
- state.roomUnsub=onValue(ref(db,`rooms/${code}/formulas`),s=>{const v=s.val();if(!v)return;const arr=Array.isArray(v)?v:Object.keys(v).sort((a,b)=>+a-+b).map(k=>v[k]);state.syncingRemote=true;state.formulas=arr.filter(Boolean).map(f=>({a:+f.a||0,b:+f.b||0,enabled:f.enabled!==false,selected:false}));refreshFormulaList();compareSelected();state.syncingRemote=false});
- state.membersUnsub=onValue(ref(db,`rooms/${code}/members`),s=>{const box=$("#memberList");box.innerHTML="";Object.entries(s.val()||{}).forEach(([uid,m])=>{const d=document.createElement("div");d.className="member";d.innerHTML=`<span class="dot"></span>${esc(m.name||"研究者")}${uid===clientId?"（你）":""}`;box.appendChild(d)})});
- state.activitiesUnsub=onValue(ref(db,`rooms/${code}/activity`),s=>{const a=[];s.forEach(c=>a.push(c.val()));a.sort((x,y)=>(y.at||0)-(x.at||0));const box=$("#activityList");box.innerHTML="";a.slice(0,40).forEach(x=>{const d=document.createElement("div");d.className="activity";d.textContent=`${x.name||"研究者"}：${x.text||""}`;box.appendChild(d)})});
- state.chatUnsub=onValue(ref(db,`rooms/${code}/chat`),s=>{
-  const rows=[];
-  s.forEach(c=>{
-    const v=c.val()||{};
-    rows.push({
-      id:c.key,
-      uid:v.uid||"",
-      name:v.name||"研究者",
-      message:v.message||"",
-      at:typeof v.at==="number"?v.at:0,
-      clientAt:typeof v.clientAt==="number"?v.clientAt:0
-    });
-  });
-  rows.sort((a,b)=>((a.at||a.clientAt)-(b.at||b.clientAt))||String(a.id).localeCompare(String(b.id)));
-  const box=$("#chatList");
-  box.innerHTML="";
-  rows.slice(-200).forEach(m=>{
-    const d=document.createElement("div");
-    d.className="chat-msg"+(m.uid===clientId?" mine":"");
-    const meta=document.createElement("div");
-    meta.className="meta";
-    const ts=m.at||m.clientAt;
-    meta.textContent=`${m.name} · ${ts?new Date(ts).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit"}):"…"}`;
-    const body=document.createElement("div");
-    body.textContent=m.message;
-    d.append(meta,body);
-    box.appendChild(d);
-  });
-  box.scrollTop=box.scrollHeight;
-  const status=$("#chatStatus");
-  if(status)status.textContent=`聊天室：已同步 ${rows.length} 則訊息`;
- },err=>{
-  const status=$("#chatStatus");
-  if(status)status.textContent="聊天室讀取失敗："+err.message;
- });
- $("#roomStatus").textContent=`私人模式：已連線\n房間：${code}\nClient：${clientId.slice(0,10)}…`;await logActivity(create?"建立房間":"加入房間")}
-async function leaveRoom(log=true){if(!state.roomId)return;const code=state.roomId;if(log)await logActivity("離開房間");try{await remove(ref(db,`rooms/${code}/members/${clientId}`))}catch{}detach();state.roomId=null;$("#leaveRoomBtn").disabled=true;$("#roomStatus").textContent="私人模式：已就緒，尚未加入房間";$("#memberList").innerHTML=$("#activityList").innerHTML=$("#chatList").innerHTML="";const cs=$("#chatStatus");if(cs)cs.textContent="聊天室：尚未加入房間"}
-async function sendChat(){
- if(!state.roomId)return alert("請先加入房間");
- const input=$("#chatInput");
- const message=(input.value||"").trim();
- if(!message)return;
+async function syncFormulas(reason="更新公式"){if(!state.roomId||state.syncingRemote)return;if(!canEdit())return;await set(ref(db,`rooms/${state.roomId}/formulas`),state.formulas.map(f=>({a:f.a,b:f.b,enabled:!!f.enabled})));await logActivity(reason)}
+function detach(){for(const k of["roomUnsub","membersUnsub","activitiesUnsub","chatUnsub","metaUnsub","selfRoleUnsub","kickUnsub"]){if(state[k]){state[k]();state[k]=null}}}
+async function joinRoom(code,create=false){
+ code=cleanCode(code);if(code.length!==6)return alert("房間碼必須 6 位");
+ const rr=ref(db,`rooms/${code}`),snap=await get(rr);
+ if(!create&&!snap.exists())return alert("找不到房間");
+ if(create&&snap.exists())return joinRoom(randomRoomCode(),true);
+ if(state.roomId)await leaveRoom(false);
+ if(create)await set(rr,{meta:{createdBy:clientId,ownerUid:clientId,locked:false,createdAt:serverTimestamp(),version:"5.8"},formulas:state.formulas.map(f=>({a:f.a,b:f.b,enabled:!!f.enabled}))});
+ state.roomId=code;$("#roomCodeInput").value=code;$("#leaveRoomBtn").disabled=false;
+ const mr=ref(db,`rooms/${code}/members/${clientId}`);
+ await set(mr,{name:displayName(),joinedAt:serverTimestamp(),online:true,role:create?"owner":"editor"});
+ onDisconnect(mr).remove();
 
- const msgRef=push(ref(db,`rooms/${state.roomId}/chat`));
- const payload={
-   uid:clientId,
-   name:displayName(),
-   message:message,
-   clientAt:Date.now(),
-   at:serverTimestamp()
- };
+ state.metaUnsub=onValue(ref(db,`rooms/${code}/meta`),s=>{const meta=s.val()||{};state.ownerUid=meta.ownerUid||meta.createdBy||null;state.roomLocked=!!meta.locked;$("#hostPanel").hidden=!isOwner();$("#toggleRoomLock").textContent=state.roomLocked?"解除編輯鎖定":"鎖定編輯";$("#roomStatus").textContent=`房間 ${code} · ${isOwner()?"👑 房主":roleLabel(state.role)}${state.roomLocked?" · 🔒 已鎖定":""}`});
+ state.selfRoleUnsub=onValue(ref(db,`rooms/${code}/members/${clientId}/role`),s=>{state.role=s.val()||(isOwner()?"owner":"editor")});
+ state.kickUnsub=onValue(ref(db,`rooms/${code}/kicks/${clientId}`),async s=>{if(!s.exists())return;await remove(ref(db,`rooms/${code}/kicks/${clientId}`)).catch(()=>{});alert("你已被房主移出房間");await leaveRoom(false)});
 
- const status=$("#chatStatus");
- if(status)status.textContent="聊天室：正在送出…";
-
- try{
-   await set(msgRef,payload);
-   input.value="";
-   if(status)status.textContent="聊天室：已送出，等待同步";
- }catch(err){
-   if(status)status.textContent="聊天室送出失敗："+err.message;
-   console.error(err);
- }
+ state.roomUnsub=onValue(ref(db,`rooms/${code}/formulas`),s=>{if(!s.exists())return;const v=s.val(),arr=Array.isArray(v)?v:Object.values(v);state.syncingRemote=true;state.formulas=arr.filter(Boolean).map(f=>({a:+f.a,b:+f.b,enabled:f.enabled!==false,selected:false}));refreshFormulaList();compareSelected();state.syncingRemote=false});
+ state.membersUnsub=onValue(ref(db,`rooms/${code}/members`),s=>{const box=$("#memberList");box.innerHTML="";Object.entries(s.val()||{}).forEach(([uid,m])=>{const row=document.createElement("div");row.className="member-row";const name=document.createElement("div");name.className="member-name";const r=uid===state.ownerUid?"owner":(m.role||"editor");name.textContent=`${m.name||"研究者"}${uid===clientId?"（你）":""}`;const badge=document.createElement("span");badge.className="role-badge";badge.textContent=roleLabel(r);row.append(name,badge);if(isOwner()&&uid!==clientId){const sel=document.createElement("select");sel.innerHTML='<option value="editor">編輯者</option><option value="viewer">觀看者</option>';sel.value=r==="viewer"?"viewer":"editor";sel.onchange=()=>setMemberRole(uid,sel.value);const tr=document.createElement("button");tr.textContent="移交";tr.onclick=()=>transferOwner(uid);const k=document.createElement("button");k.textContent="踢出";k.onclick=()=>kickMember(uid);row.append(sel,tr,k)}box.appendChild(row)})});
+ state.activitiesUnsub=onValue(ref(db,`rooms/${code}/activity`),s=>{const box=$("#activityList");box.innerHTML="";const a=[];s.forEach(c=>a.push(c.val()));a.sort((x,y)=>(y.at||0)-(x.at||0));a.slice(0,30).forEach(x=>{const d=document.createElement("div");d.className="activity";d.textContent=`${x.name||"研究者"}：${x.text||""}`;box.appendChild(d)})});
+ state.chatUnsub=onValue(ref(db,`rooms/${code}/chat`),s=>{const rows=[];s.forEach(c=>{const v=c.val()||{};rows.push({id:c.key,...v})});rows.sort((a,b)=>((a.at||a.clientAt||0)-(b.at||b.clientAt||0))||String(a.id).localeCompare(String(b.id)));const box=$("#chatList");box.innerHTML="";rows.slice(-200).forEach(m=>{const d=document.createElement("div");d.className="chat-msg"+(m.uid===clientId?" mine":"");const meta=document.createElement("div");meta.className="meta";const ts=m.at||m.clientAt;meta.textContent=`${m.name||"研究者"} · ${ts?new Date(ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"…"}`;const body=document.createElement("div");body.textContent=m.message||"";d.append(meta,body);box.appendChild(d)});box.scrollTop=box.scrollHeight;const st=$("#chatStatus");if(st)st.textContent=`聊天室：已同步 ${rows.length} 則訊息`});
+ await logActivity(create?"建立房間":"加入房間");
 }
 function downloadBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1200)}
-function exportProject(){const d={format:"SacksPrimeAnalyzerProject",version:"5.7",maximum:state.maxN,showAll:$("#showAll").checked,showPrimes:$("#showPrimes").checked,single:{a:+$("#singleA").value,b:+$("#singleB").value},formulas:state.formulas.map(f=>({a:f.a,b:f.b,enabled:f.enabled}))};downloadBlob(new Blob([JSON.stringify(d,null,2)],{type:"application/json"}),"Sacks_Project_v5.7.spa")}
+function exportProject(){const d={format:"SacksPrimeAnalyzerProject",version:"5.7",maximum:state.maxN,showAll:$("#showAll").checked,showPrimes:$("#showPrimes").checked,single:{a:+$("#singleA").value,b:+$("#singleB").value},formulas:state.formulas.map(f=>({a:f.a,b:f.b,enabled:f.enabled}))};downloadBlob(new Blob([JSON.stringify(d,null,2)],{type:"application/json"}),"Sacks_Project_v5.8.spa")}
 async function importProject(file){try{const d=JSON.parse(await file.text());if(d.format!=="SacksPrimeAnalyzerProject")throw Error("不是有效專案");$("#maxN").value=d.maximum||100000;$("#showAll").checked=!!d.showAll;$("#showPrimes").checked=d.showPrimes!==false;$("#singleA").value=d.single?.a??3;$("#singleB").value=d.single?.b??1;if(Array.isArray(d.formulas))state.formulas=d.formulas.map(f=>({...f,selected:false}));generate();refreshFormulaList();compareSelected();syncFormulas("匯入專案")}catch(e){alert("匯入失敗："+e.message)}}
-function exportCsv(){const rows=[["formula","a","b","D","prime_count","prime_values"]];for(const f of state.formulas.filter(f=>f.enabled)){const v=curveValues(f.a,f.b);rows.push([formulaText(f.a,f.b),f.a,f.b,disc(f.a,f.b),v.length,v.join(" ")])}const csv=rows.map(r=>r.map(x=>`"${String(x).replaceAll('"','""')}"`).join(",")).join("\r\n");downloadBlob(new Blob(["\ufeff"+csv],{type:"text/csv"}),"sacks_v5.7_comparison.csv")}
-function exportPng(){const a=document.createElement("a");a.download="sacks_v5.7.png";a.href=canvas.toDataURL("image/png");a.click()}
+function exportCsv(){const rows=[["formula","a","b","D","prime_count","prime_values"]];for(const f of state.formulas.filter(f=>f.enabled)){const v=curveValues(f.a,f.b);rows.push([formulaText(f.a,f.b),f.a,f.b,disc(f.a,f.b),v.length,v.join(" ")])}const csv=rows.map(r=>r.map(x=>`"${String(x).replaceAll('"','""')}"`).join(",")).join("\r\n");downloadBlob(new Blob(["\ufeff"+csv],{type:"text/csv"}),"sacks_v5.8_comparison.csv")}
+function exportPng(){const a=document.createElement("a");a.download="sacks_v5.8.png";a.href=canvas.toDataURL("image/png");a.click()}
 function switchTab(n){$$(".tab").forEach(t=>t.classList.toggle("active",t.dataset.tab===n));$$(".page").forEach(p=>p.classList.toggle("active",p.id===n))}
 $$(".tab").forEach(t=>t.onclick=()=>switchTab(t.dataset.tab));
 $("#drawBtn").onclick=generate;$("#fitBtn").onclick=fit;$("#locateBtn").onclick=()=>locate(+$("#locateN").value);
@@ -173,9 +136,10 @@ $("#removeFormulaBtn").onclick=()=>{state.formulas=state.formulas.filter(f=>!f.s
 $("#compareBtn").onclick=compareSelected;
 $("#overlapAnalyzeBtn").onclick=analyzeOverlap;$("#overlapMatrixBtn").onclick=showOverlapMatrix;
 $("#createRoomBtn").onclick=()=>joinRoom(randomRoomCode(),true);$("#joinRoomBtn").onclick=()=>joinRoom($("#roomCodeInput").value,false);$("#leaveRoomBtn").onclick=()=>leaveRoom(true);$("#roomCodeInput").oninput=e=>e.target.value=cleanCode(e.target.value);
+$("#toggleRoomLock").onclick=toggleRoomLock;$("#clearChatBtn").onclick=clearRoomChat;
 $("#chatSendBtn").onclick=sendChat;$("#chatInput").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendChat()}});
 $("#exportProjectBtn").onclick=exportProject;$("#importProjectInput").onchange=e=>e.target.files[0]&&importProject(e.target.files[0]);$("#exportCsvBtn").onclick=exportCsv;$("#exportPngBtn").onclick=exportPng;
 let drag=false,lx=0,ly=0;canvas.addEventListener("pointerdown",e=>{drag=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId)});canvas.addEventListener("pointermove",e=>{if(!drag)return;state.panX+=e.clientX-lx;state.panY+=e.clientY-ly;lx=e.clientX;ly=e.clientY;state.dirty=true});canvas.addEventListener("pointerup",()=>drag=false);canvas.addEventListener("wheel",e=>{e.preventDefault();const r=canvas.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top,[wx,wy]=sw(sx,sy);state.scale=Math.max(.02,Math.min(500,state.scale*Math.exp(-e.deltaY*.0015)));const[nsx,nsy]=ws(wx,wy);state.panX+=sx-nsx;state.panY+=sy-nsy;state.dirty=true},{passive:false});
 let deferredPrompt=null;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;$("#installBtn").hidden=false});$("#installBtn").onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$("#installBtn").hidden=true}};
-if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("service-worker.js?v=5.7",{updateViaCache:"none"}).catch(console.error);
+if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("service-worker.js?v=5.8",{updateViaCache:"none"}).catch(console.error);
 generate();refreshFormulaList();requestAnimationFrame(render);

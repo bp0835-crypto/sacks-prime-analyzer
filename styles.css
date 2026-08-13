@@ -46,3 +46,4 @@ select{width:100%;background:#0f172a;color:white;border:1px solid var(--line);bo
 .overlap-matrix th{position:sticky;top:0;background:#172033}
 
 #chatStatus{max-height:80px}
+.host-panel{margin-top:12px;padding:12px;border:1px solid #53647d;border-radius:10px;background:#101b2e}.host-title{font-weight:700;margin-bottom:8px}.host-actions{display:flex;gap:8px;flex-wrap:wrap}.member-row{display:flex;align-items:center;gap:6px;padding:7px 0;border-bottom:1px solid #26364f}.member-row .member-name{flex:1}.member-row select,.member-row button{width:auto;padding:5px 7px}.role-badge{font-size:12px;opacity:.8}
