@@ -1,14 +1,14 @@
 {
-  "name": "Sacks Prime Analyzer v5.6 ChatFix",
-  "short_name": "Sacks v5.6",
-  "start_url": "./?v=5.6",
+  "name": "Sacks Prime Analyzer v5.6.1 Hotfix",
+  "short_name": "Sacks v5.6.1",
+  "start_url": "./?v=5.6.1",
   "display": "standalone",
   "background_color": "#0b1020",
   "theme_color": "#0f172a",
-  "description": "Sacks 螺旋質數分析、重疊分析、私人即時協作與修正版聊天室。",
+  "description": "核心功能優先啟動；Firebase 延後載入的 Sacks 螺旋質數分析與私人協作版。",
   "icons": [
     {
-      "src": "icon.svg?v=5.6",
+      "src": "icon.svg?v=5.6.1",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
