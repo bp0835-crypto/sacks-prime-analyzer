@@ -18,7 +18,7 @@ const firebaseApp=initializeApp(firebaseConfig);
 const db=getDatabase(firebaseApp);
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const canvas=$("#canvas"),ctx=canvas.getContext("2d",{alpha:false}),stage=document.querySelector(".stage");
-const CLIENT_KEY="sacks-v58-client-id";
+const CLIENT_KEY="sacks-v581-client-id";
 let clientId=localStorage.getItem(CLIENT_KEY);
 if(!clientId){clientId=(crypto.randomUUID?crypto.randomUUID():"c-"+Date.now()+"-"+Math.random().toString(36).slice(2));localStorage.setItem(CLIENT_KEY,clientId)}
 
@@ -77,7 +77,7 @@ function showOverlapMatrix(){
 }
 
 function locate(v){v=Math.max(1,Math.min(state.maxN,Math.round(v)));state.selectedN=v;const w=canvas.width/state.dpr,h=canvas.height/state.dpr;state.scale=Math.max(state.scale,Math.min(w,h)/(Math.max(5,Math.sqrt(v)*.14)));state.panX=-state.x[v]*state.scale;state.panY=state.y[v]*state.scale;state.dirty=true;$("#singleInfo").textContent=`數值：${v}\n是否質數：${state.prime[v]?"是":"否"}\nSacks 座標：(${state.x[v].toFixed(6)}, ${state.y[v].toFixed(6)})`}
-function analyze(){if(state.worker)return;const cfg={maxN:state.maxN,aMin:+$("#aMin").value,aMax:+$("#aMax").value,bMin:+$("#bMin").value,bMax:+$("#bMax").value,minHits:+$("#minHits").value};const combos=(cfg.aMax-cfg.aMin+1)*(cfg.bMax-cfg.bMin+1);if(combos>250000)return alert("搜尋範圍過大");const w=new Worker("analysis-worker-v54.js?v=5.8");state.worker=w;$("#analyzeBtn").disabled=true;$("#cancelAnalyzeBtn").disabled=false;w.onmessage=e=>{if(e.data.type==="progress")$("#progress").value=e.data.value;if(e.data.type==="done"){state.ranked=e.data.ranked;state.worker=null;$("#analyzeBtn").disabled=false;$("#cancelAnalyzeBtn").disabled=true;$("#progress").value=100;renderRanks()}};w.postMessage(cfg)}
+function analyze(){if(state.worker)return;const cfg={maxN:state.maxN,aMin:+$("#aMin").value,aMax:+$("#aMax").value,bMin:+$("#bMin").value,bMax:+$("#bMax").value,minHits:+$("#minHits").value};const combos=(cfg.aMax-cfg.aMin+1)*(cfg.bMax-cfg.bMin+1);if(combos>250000)return alert("搜尋範圍過大");const w=new Worker("analysis-worker-v54.js?v=5.8.1");state.worker=w;$("#analyzeBtn").disabled=true;$("#cancelAnalyzeBtn").disabled=false;w.onmessage=e=>{if(e.data.type==="progress")$("#progress").value=e.data.value;if(e.data.type==="done"){state.ranked=e.data.ranked;state.worker=null;$("#analyzeBtn").disabled=false;$("#cancelAnalyzeBtn").disabled=true;$("#progress").value=100;renderRanks()}};w.postMessage(cfg)}
 function renderRanks(){const box=$("#rankList");box.innerHTML="";state.rankSelected.clear();state.ranked.slice(0,+$("#topCount").value||20).forEach((r,i)=>{const row=document.createElement("div");row.className="rank";row.innerHTML=`<input class="rsel" data-i="${i}" type="checkbox"><div>${i+1}. ${formulaText(r.a,r.b)}</div><div>D=${r.D}</div><div>${r.count}</div>`;box.appendChild(row)});$$(".rsel").forEach(cb=>cb.onchange=e=>{const i=+e.target.dataset.i;if(e.target.checked)state.rankSelected.add(i);else state.rankSelected.delete(i);e.target.closest(".rank").classList.toggle("selected",e.target.checked)})}
 function addSelectedRanks(){for(const i of state.rankSelected){const r=state.ranked[i];if(!state.formulas.some(f=>f.a===r.a&&f.b===r.b))state.formulas.push({a:r.a,b:r.b,enabled:true,selected:false})}refreshFormulaList();switchTab("compare");compareSelected();syncFormulas("加入分析曲線")}
 function randomRoomCode(){const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let o="";for(let i=0;i<6;i++)o+=chars[Math.floor(Math.random()*chars.length)];return o}
@@ -117,11 +117,50 @@ async function joinRoom(code,create=false){
  state.chatUnsub=onValue(ref(db,`rooms/${code}/chat`),s=>{const rows=[];s.forEach(c=>{const v=c.val()||{};rows.push({id:c.key,...v})});rows.sort((a,b)=>((a.at||a.clientAt||0)-(b.at||b.clientAt||0))||String(a.id).localeCompare(String(b.id)));const box=$("#chatList");box.innerHTML="";rows.slice(-200).forEach(m=>{const d=document.createElement("div");d.className="chat-msg"+(m.uid===clientId?" mine":"");const meta=document.createElement("div");meta.className="meta";const ts=m.at||m.clientAt;meta.textContent=`${m.name||"研究者"} · ${ts?new Date(ts).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"…"}`;const body=document.createElement("div");body.textContent=m.message||"";d.append(meta,body);box.appendChild(d)});box.scrollTop=box.scrollHeight;const st=$("#chatStatus");if(st)st.textContent=`聊天室：已同步 ${rows.length} 則訊息`});
  await logActivity(create?"建立房間":"加入房間");
 }
+
+async function leaveRoom(log=true){
+ if(!state.roomId)return;
+ const code=state.roomId;
+ if(log)await logActivity("離開房間");
+ try{await remove(ref(db,`rooms/${code}/members/${clientId}`))}catch{}
+ detach();
+ state.roomId=null;
+ state.ownerUid=null;
+ state.role="viewer";
+ state.roomLocked=false;
+ $("#hostPanel").hidden=true;
+ $("#leaveRoomBtn").disabled=true;
+ $("#roomStatus").textContent="私人模式：已就緒，尚未加入房間";
+ $("#memberList").innerHTML="";
+ $("#activityList").innerHTML="";
+ $("#chatList").innerHTML="";
+ const cs=$("#chatStatus");if(cs)cs.textContent="聊天室：尚未加入房間";
+}
+
+async function sendChat(){
+ if(!state.roomId)return alert("請先加入房間");
+ const input=$("#chatInput");
+ const message=(input.value||"").trim();
+ if(!message)return;
+ const msgRef=push(ref(db,`rooms/${state.roomId}/chat`));
+ const payload={uid:clientId,name:displayName(),message,clientAt:Date.now(),at:serverTimestamp()};
+ const status=$("#chatStatus");
+ if(status)status.textContent="聊天室：正在送出…";
+ try{
+   await set(msgRef,payload);
+   input.value="";
+   if(status)status.textContent="聊天室：已送出，等待同步";
+ }catch(err){
+   if(status)status.textContent="聊天室送出失敗："+err.message;
+   console.error(err);
+ }
+}
+
 function downloadBlob(blob,name){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1200)}
-function exportProject(){const d={format:"SacksPrimeAnalyzerProject",version:"5.7",maximum:state.maxN,showAll:$("#showAll").checked,showPrimes:$("#showPrimes").checked,single:{a:+$("#singleA").value,b:+$("#singleB").value},formulas:state.formulas.map(f=>({a:f.a,b:f.b,enabled:f.enabled}))};downloadBlob(new Blob([JSON.stringify(d,null,2)],{type:"application/json"}),"Sacks_Project_v5.8.spa")}
+function exportProject(){const d={format:"SacksPrimeAnalyzerProject",version:"5.8.1",maximum:state.maxN,showAll:$("#showAll").checked,showPrimes:$("#showPrimes").checked,single:{a:+$("#singleA").value,b:+$("#singleB").value},formulas:state.formulas.map(f=>({a:f.a,b:f.b,enabled:f.enabled}))};downloadBlob(new Blob([JSON.stringify(d,null,2)],{type:"application/json"}),"Sacks_Project_v5.8.1.spa")}
 async function importProject(file){try{const d=JSON.parse(await file.text());if(d.format!=="SacksPrimeAnalyzerProject")throw Error("不是有效專案");$("#maxN").value=d.maximum||100000;$("#showAll").checked=!!d.showAll;$("#showPrimes").checked=d.showPrimes!==false;$("#singleA").value=d.single?.a??3;$("#singleB").value=d.single?.b??1;if(Array.isArray(d.formulas))state.formulas=d.formulas.map(f=>({...f,selected:false}));generate();refreshFormulaList();compareSelected();syncFormulas("匯入專案")}catch(e){alert("匯入失敗："+e.message)}}
-function exportCsv(){const rows=[["formula","a","b","D","prime_count","prime_values"]];for(const f of state.formulas.filter(f=>f.enabled)){const v=curveValues(f.a,f.b);rows.push([formulaText(f.a,f.b),f.a,f.b,disc(f.a,f.b),v.length,v.join(" ")])}const csv=rows.map(r=>r.map(x=>`"${String(x).replaceAll('"','""')}"`).join(",")).join("\r\n");downloadBlob(new Blob(["\ufeff"+csv],{type:"text/csv"}),"sacks_v5.8_comparison.csv")}
-function exportPng(){const a=document.createElement("a");a.download="sacks_v5.8.png";a.href=canvas.toDataURL("image/png");a.click()}
+function exportCsv(){const rows=[["formula","a","b","D","prime_count","prime_values"]];for(const f of state.formulas.filter(f=>f.enabled)){const v=curveValues(f.a,f.b);rows.push([formulaText(f.a,f.b),f.a,f.b,disc(f.a,f.b),v.length,v.join(" ")])}const csv=rows.map(r=>r.map(x=>`"${String(x).replaceAll('"','""')}"`).join(",")).join("\r\n");downloadBlob(new Blob(["\ufeff"+csv],{type:"text/csv"}),"sacks_v5.8.1_comparison.csv")}
+function exportPng(){const a=document.createElement("a");a.download="sacks_v5.8.1.png";a.href=canvas.toDataURL("image/png");a.click()}
 function switchTab(n){$$(".tab").forEach(t=>t.classList.toggle("active",t.dataset.tab===n));$$(".page").forEach(p=>p.classList.toggle("active",p.id===n))}
 $$(".tab").forEach(t=>t.onclick=()=>switchTab(t.dataset.tab));
 $("#drawBtn").onclick=generate;$("#fitBtn").onclick=fit;$("#locateBtn").onclick=()=>locate(+$("#locateN").value);
@@ -141,5 +180,5 @@ $("#chatSendBtn").onclick=sendChat;$("#chatInput").addEventListener("keydown",e=
 $("#exportProjectBtn").onclick=exportProject;$("#importProjectInput").onchange=e=>e.target.files[0]&&importProject(e.target.files[0]);$("#exportCsvBtn").onclick=exportCsv;$("#exportPngBtn").onclick=exportPng;
 let drag=false,lx=0,ly=0;canvas.addEventListener("pointerdown",e=>{drag=true;lx=e.clientX;ly=e.clientY;canvas.setPointerCapture(e.pointerId)});canvas.addEventListener("pointermove",e=>{if(!drag)return;state.panX+=e.clientX-lx;state.panY+=e.clientY-ly;lx=e.clientX;ly=e.clientY;state.dirty=true});canvas.addEventListener("pointerup",()=>drag=false);canvas.addEventListener("wheel",e=>{e.preventDefault();const r=canvas.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top,[wx,wy]=sw(sx,sy);state.scale=Math.max(.02,Math.min(500,state.scale*Math.exp(-e.deltaY*.0015)));const[nsx,nsy]=ws(wx,wy);state.panX+=sx-nsx;state.panY+=sy-nsy;state.dirty=true},{passive:false});
 let deferredPrompt=null;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredPrompt=e;$("#installBtn").hidden=false});$("#installBtn").onclick=async()=>{if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;$("#installBtn").hidden=true}};
-if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("service-worker.js?v=5.8",{updateViaCache:"none"}).catch(console.error);
+if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("service-worker.js?v=5.8.1",{updateViaCache:"none"}).catch(console.error);
 generate();refreshFormulaList();requestAnimationFrame(render);

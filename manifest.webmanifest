@@ -1,14 +1,14 @@
 {
-  "name": "Sacks Prime Analyzer v5.8 Host Roles",
-  "short_name": "Sacks v5.8",
-  "start_url": "./?v=5.8",
+  "name": "Sacks Prime Analyzer v5.8.1 Host Hotfix",
+  "short_name": "Sacks v5.8.1",
+  "start_url": "./?v=5.8.1",
   "display": "standalone",
   "background_color": "#0b1020",
   "theme_color": "#0f172a",
-  "description": "Sacks 螺旋分析、私人協作、聊天室與房主權限。",
+  "description": "v5.8 房主制度修正版：恢復核心啟動與聊天室功能。",
   "icons": [
     {
-      "src": "icon.svg?v=5.8",
+      "src": "icon.svg?v=5.8.1",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
