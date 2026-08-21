@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0f172a">
-<title>Sacks Prime Analyzer v5.8.1</title>
-<link rel="manifest" href="manifest.webmanifest?v=5.8.1">
-<link rel="stylesheet" href="styles.css?v=5.8.1">
+<title>Sacks Prime Analyzer v6.0.1</title>
+<link rel="manifest" href="manifest.webmanifest?v=6.0">
+<link rel="stylesheet" href="styles.css?v=6.0">
 </head>
 <body>
 <header class="topbar">
   <div>
-    <h1>Sacks Prime Analyzer <span>v5.8.1</span></h1>
+    <h1>Sacks Prime Analyzer <span>v6.0.1</span></h1>
     <div class="sub">Clean Build · Web / Android / Windows · Private Collaboration</div>
   </div>
   <button id="installBtn" hidden>安裝 App</button>
@@ -93,7 +93,8 @@
   </section>
 
   <section id="collab" class="page">
-    <div class="note">v5.8.1 私人模式：不使用 Firebase Authentication，直接以 6 位房間碼同步。</div>
+<div id="viewerLockNote" class="viewer-lock-note" hidden>觀看者模式：只有「協作」頁可使用，其餘功能已鎖定。</div>
+    <div class="note">v6.0.1 私人模式：不使用 Firebase Authentication，直接以 6 位房間碼同步。</div>
     <label>顯示名稱<input id="displayName" type="text" value="研究者" maxlength="24"></label>
     <div class="grid2">
       <button id="createRoomBtn" class="primary">建立房間</button>
@@ -125,16 +126,16 @@
     <label class="fileBtn">匯入 .spa 專案<input id="importProjectInput" type="file" accept=".spa,.json"></label>
     <button id="exportCsvBtn">匯出比較 CSV</button>
     <button id="exportPngBtn">匯出 PNG</button>
-    <div class="note">v5.8.1 使用全新快取版本，會主動清除舊版 PWA cache。</div>
+    <div class="note">v6.0.1 使用全新快取版本，會主動清除舊版 PWA cache。</div>
   </section>
 </aside>
 
 <section class="stage">
   <canvas id="canvas"></canvas>
-  <div class="hud"><span id="hudPoints">點數 0</span><span id="hudFps">FPS --</span><span>v5.8.1</span></div>
+  <div class="hud"><span id="hudPoints">點數 0</span><span id="hudFps">FPS --</span><span>v6.0.1</span></div>
 </section>
 </main>
 
-<script type="module" src="app.js?v=5.8.1"></script>
+<script type="module" src="app.js?v=6.0"></script>
 </body>
 </html>

@@ -1,14 +1,22 @@
-Sacks Prime Analyzer v5.8.1 Host Hotfix
+Sacks Prime Analyzer v6.0 — Viewer Lock
 
-修正 v5.8 啟動即停止的問題。
-原因：建立房主功能時誤刪 leaveRoom() 與 sendChat()，
-但初始化仍直接引用 sendChat，導致 ReferenceError，generate() 未執行，
-因此畫面顯示 點數 0 / FPS -- / 空白畫布。
+重大更新：
+- 觀看者只能使用「協作」頁
+- 繪圖 / 曲線分析 / 多公式比較 / 專案 全部灰色且不可點
+- 降為觀看者時會立刻自動切回協作頁
+- 升為編輯者後其他頁籤立即恢復，不需重新整理
+- 房主不受限制
 
-v5.8.1：
-- 恢復 leaveRoom()
-- 恢復 sendChat()
-- 保留房主 / 編輯者 / 觀看者
-- 保留踢人、移交房主、鎖定編輯、清空聊天室
-- 專案版本字串統一為 5.8.1
-- 全新 cache：sacks-v5-8-1-hotfix-1
+保留：
+房主 / 編輯者 / 觀看者、踢人、移交房主、鎖定編輯、清空聊天室、即時群聊、重疊分析、.spa、CSV、PNG、PWA
+
+Cache:
+sacks-v6-viewerlock-1
+
+
+v6.0.1 Cache Fix
+- 新 Service Worker 會立即 skipWaiting + clients.claim
+- 啟用時刪除所有舊 cache
+- HTML / JS / CSS 改為 network-first
+- 資源 URL 升為 ?v=6.0.1
+- Cache: sacks-v6-viewerlock-2-1787313009

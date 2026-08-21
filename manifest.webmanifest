@@ -1,14 +1,14 @@
 {
-  "name": "Sacks Prime Analyzer v5.8.1 Host Hotfix",
-  "short_name": "Sacks v5.8.1",
-  "start_url": "./?v=5.8.1",
+  "name": "Sacks Prime Analyzer v6.0.1 Cache Fix",
+  "short_name": "Sacks v6.0.1",
+  "start_url": "./?v=6.0.1",
   "display": "standalone",
   "background_color": "#0b1020",
   "theme_color": "#0f172a",
-  "description": "v5.8 房主制度修正版：恢復核心啟動與聊天室功能。",
+  "description": "Sacks 螺旋分析、房主權限、聊天室與觀看者鎖定模式。",
   "icons": [
     {
-      "src": "icon.svg?v=5.8.1",
+      "src": "icon.svg?v=6.0",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
